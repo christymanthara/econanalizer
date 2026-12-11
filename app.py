@@ -8,6 +8,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -46,6 +47,85 @@ CSS = """
   div[data-baseweb="tab-highlight"] { background-color: #045CC4 !important; }
 </style>
 """
+
+
+_TRUTHY = {"1", "true", "yes"}
+_FLAG_NAMES = ("READONLY", "READ_ONLY")
+
+
+def _explicit_flag(mapping, names=_FLAG_NAMES) -> bool | None:
+    """Return True/False when a flag is set, or None when every name is absent or blank."""
+    try:
+        keys = mapping
+    except Exception:
+        return None
+    for name in names:
+        try:
+            present = name in keys
+        except Exception:
+            return None
+        if not present:
+            continue
+        try:
+            raw = mapping[name]
+        except Exception:
+            return None
+        if raw is None:
+            continue
+        text = str(raw).strip()
+        if not text:
+            continue
+        return text.lower() in _TRUTHY
+    return None
+
+
+def _read_streamlit_secrets():
+    """Streamlit secrets, or None when the runtime has no secrets file."""
+    try:
+        import streamlit as st
+
+        return st.secrets
+    except Exception:
+        return None
+
+
+def readonly_enabled(secrets=None) -> bool:
+    """True when READONLY or READ_ONLY is 1, true, or yes.
+
+    Environment variables win. When they are unset, Streamlit secrets are
+    checked so Community Cloud can set ``READONLY = "true"`` without a
+    writable database. Local runs default to False.
+    """
+    flagged = _explicit_flag(os.environ)
+    if flagged is not None:
+        return flagged
+    source = _read_streamlit_secrets() if secrets is None else secrets
+    if source is None:
+        return False
+    try:
+        flagged = _explicit_flag(source)
+    except Exception:
+        return False
+    return bool(flagged)
+
+
+def session_portfolios(db_path, readonly: bool) -> tuple[list[dict], dict]:
+    """Catalog plus the book to open. Read-only mode never creates or updates the database."""
+    if not readonly:
+        storage.ensure_seeded(db_path, STARTER_PATH)
+        catalog = storage.list_portfolios(db_path)
+        record = storage.load_portfolio_record(db_path, storage.STARTER_NAME)
+        return catalog, record
+    catalog = storage.list_portfolios_readonly(db_path)
+    if not catalog:
+        record = storage.starter_record(STARTER_PATH)
+        return [{"name": record["name"], "is_starter": 1, "description": record["description"]}], record
+    preferred = storage.STARTER_NAME if any(row["name"] == storage.STARTER_NAME for row in catalog) else catalog[0]["name"]
+    try:
+        record = storage.load_portfolio_readonly(db_path, preferred)
+    except KeyError:
+        record = storage.starter_record(STARTER_PATH)
+    return catalog, record
 
 
 def _running_in_streamlit() -> bool:
@@ -271,27 +351,52 @@ def main() -> None:
 
     st.set_page_config(page_title="Mandate Portfolio Analyzer", layout="wide")
     st.markdown(CSS, unsafe_allow_html=True)
-    storage.ensure_seeded(DB_PATH, STARTER_PATH)
+    readonly = readonly_enabled()
     if "booted" not in st.session_state:
-        st.session_state.pending_record = storage.load_portfolio_record(DB_PATH, storage.STARTER_NAME)
+        _catalog, record = session_portfolios(DB_PATH, readonly)
+        st.session_state.pending_record = record
         st.session_state.booted = True
     if st.session_state.get("pending_record"):
         _apply_record(st.session_state.pop("pending_record"))
 
-    names = [row["name"] for row in storage.list_portfolios(DB_PATH)]
+    if readonly:
+        catalog = storage.list_portfolios_readonly(DB_PATH)
+        names = [row["name"] for row in catalog] or [st.session_state.active_name]
+    else:
+        names = [row["name"] for row in storage.list_portfolios(DB_PATH)]
     if st.session_state.active_name not in names and names:
         st.session_state.active_name = names[0]
     st.sidebar.header("Portfolio")
-    choice = st.sidebar.selectbox("Load", names, index=names.index(st.session_state.active_name))
+    if readonly:
+        st.sidebar.markdown(
+            '<span style="display:inline-block;padding:2px 8px;border:1px solid #EAECEF;border-radius:999px;color:#666666;font-size:0.8rem;">Read-only</span>',
+            unsafe_allow_html=True,
+        )
+        st.sidebar.caption("Edits stay in this session. Save, delete, and reset are off.")
+    if len(names) > 1:
+        choice = st.sidebar.selectbox("Load", names, index=names.index(st.session_state.active_name))
+    else:
+        choice = names[0]
+        st.sidebar.caption(choice)
     if choice != st.session_state.active_name:
-        st.session_state.pending_record = storage.load_portfolio_record(DB_PATH, choice)
+        if readonly:
+            try:
+                st.session_state.pending_record = storage.load_portfolio_readonly(DB_PATH, choice)
+            except KeyError:
+                st.session_state.pending_record = storage.starter_record(STARTER_PATH)
+        else:
+            st.session_state.pending_record = storage.load_portfolio_record(DB_PATH, choice)
         st.session_state.active_name = choice
         st.rerun()
-    st.sidebar.text_input("Name", key="save_name")
-    st.sidebar.text_input("Description", key="description")
-    save_clicked = st.sidebar.button("Save", type="primary")
-    delete_clicked = st.sidebar.button("Delete")
-    reset_clicked = st.sidebar.button("Reset starter")
+    save_clicked = False
+    delete_clicked = False
+    reset_clicked = False
+    if not readonly:
+        st.sidebar.text_input("Name", key="save_name")
+        st.sidebar.text_input("Description", key="description")
+        save_clicked = st.sidebar.button("Save", type="primary")
+        delete_clicked = st.sidebar.button("Delete")
+        reset_clicked = st.sidebar.button("Reset starter")
 
     st.sidebar.header("Mandate")
     as_of = st.sidebar.date_input("As-of date", key="as_of_date")
@@ -326,6 +431,8 @@ def main() -> None:
 
     st.title("Mandate Portfolio Analyzer")
     st.caption("Long-only book in the base currency. Prices from Yahoo Finance. Charts use the Zerodha Console palette. Optimized results are in-sample.")
+    if readonly:
+        st.caption("Read-only deployment. The starter book is loaded in memory, and nothing is written to the portfolio database.")
 
     portfolio_tab, comparison_tab, allocation_tab, performance_tab, risk_tab, views_tab, exposure_tab = st.tabs(
         ["Portfolio", "Comparison", "Allocation", "Performance", "Risk", "Views", "Exposure"]
@@ -497,10 +604,11 @@ def main() -> None:
             views=views,
             bl_prior=bl_prior,
         )
-        try:
-            storage.save_run(DB_PATH, st.session_state.active_name, {"as_of": str(market.as_of), "source": market.source})
-        except KeyError:
-            pass
+        if not readonly:
+            try:
+                storage.save_run(DB_PATH, st.session_state.active_name, {"as_of": str(market.as_of), "source": market.source})
+            except KeyError:
+                pass
         st.session_state.report = report
         st.session_state.editor_df = holdings_frame(spec)
         st.session_state.caps = {name: {"min": lo, "max": hi} for name, (lo, hi) in spec.asset_class_caps.items()}
@@ -524,7 +632,8 @@ def main() -> None:
     book_key = LABEL_TO_KEY.get(algorithm, "thesis")
     if report is None:
         with comparison_tab:
-            st.info("Click Run analysis. The starter book is already loaded from the local database.")
+            note = "The starter book is loaded in memory." if readonly else "The starter book is already loaded from the local database."
+            st.info(f"Click Run analysis. {note}")
         return
 
     if report.warnings:
@@ -587,11 +696,24 @@ def main() -> None:
         st.json({field: book.stats.get(field) for field in STAT_FIELDS})
 
     if export_clicked:
-        outdir = Path("output")
         try:
-            export_report(report, outdir, book_key)
-            st.sidebar.success(f"Wrote the report pack to {outdir.resolve()}")
-            st.sidebar.download_button("Download report zip", data=_zip_directory(outdir), file_name="mandate_report.zip", mime="application/zip")
+            if readonly:
+                with tempfile.TemporaryDirectory(prefix="econanalizer-") as tmp:
+                    outdir = Path(tmp)
+                    export_report(report, outdir, book_key)
+                    payload = _zip_directory(outdir)
+                st.sidebar.success("Report pack is ready to download.")
+            else:
+                outdir = Path("output")
+                export_report(report, outdir, book_key)
+                payload = _zip_directory(outdir)
+                st.sidebar.success(f"Wrote the report pack to {outdir.resolve()}")
+            st.sidebar.download_button(
+                "Download report zip",
+                data=payload,
+                file_name="mandate_report.zip",
+                mime="application/zip",
+            )
         except Exception as exc:
             st.sidebar.error(str(exc))
 

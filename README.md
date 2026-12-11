@@ -93,6 +93,29 @@ Interactive Plotly figures in the dashboard, and matching Matplotlib PNGs in `ou
 - **Risk contribution.** Each holding's share of portfolio variance next to its capital weight.
 - **Algorithm comparison.** In-sample Sharpe of every constructed book.
 
+## Deploy
+
+Deployments run with `READONLY` set, so the app does not create or write `portfolio_store.db`. It opens the starter book from `starter_portfolio.json` in memory. Adding holdings, editing weights and caps, switching algorithms, editing Black-Litterman views, and downloading the PNG/JSON/CSV zip still work for that session. Local runs leave `READONLY` unset and keep save, delete, and reset.
+
+### Streamlit Community Cloud
+
+In the app settings, open **Secrets** and add:
+
+```toml
+READONLY = "true"
+```
+
+`READ_ONLY` is accepted as well. Values `1`, `true`, and `yes` turn the mode on. An environment variable with the same name takes precedence over secrets.
+
+### Docker
+
+```bash
+docker build -t econanalizer .
+docker run -p 8501:8501 econanalizer
+```
+
+The image sets `READONLY=true`, listens on port 8501, and checks `http://127.0.0.1:8501/_stcore/health`.
+
 ## Testing and offline mode
 
 ```bash

@@ -62,6 +62,20 @@ def connect(path: str | Path) -> sqlite3.Connection:
     return db
 
 
+def connect_readonly(path: str | Path) -> sqlite3.Connection | None:
+    """Open an existing database without creating or migrating it."""
+    file = Path(path)
+    if not file.is_file():
+        return None
+    uri = f"{file.resolve().as_uri()}?mode=ro"
+    try:
+        db = sqlite3.connect(uri, uri=True)
+    except sqlite3.Error:
+        return None
+    db.row_factory = sqlite3.Row
+    return db
+
+
 def init_db(path: str | Path) -> None:
     with connect(path) as db:
         db.executescript(SCHEMA)
@@ -151,6 +165,38 @@ def list_portfolios(path: str | Path) -> list[dict]:
             "SELECT id, name, description, updated_at, active_algorithm, is_starter FROM portfolios ORDER BY is_starter DESC, name"
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def list_portfolios_readonly(path: str | Path) -> list[dict]:
+    """List saved books when the file can be read. Missing or unreadable files yield an empty list."""
+    db = connect_readonly(path)
+    if db is None:
+        return []
+    try:
+        rows = db.execute(
+            "SELECT id, name, description, updated_at, active_algorithm, is_starter FROM portfolios ORDER BY is_starter DESC, name"
+        ).fetchall()
+    except sqlite3.Error:
+        return []
+    finally:
+        db.close()
+    return [dict(row) for row in rows]
+
+
+def load_portfolio_readonly(path: str | Path, name: str) -> dict:
+    """Read one book. Raises KeyError when the file or the name is unavailable."""
+    db = connect_readonly(path)
+    if db is None:
+        raise KeyError(f"No readable portfolio database at {path}.")
+    try:
+        row = db.execute("SELECT * FROM portfolios WHERE name = ?", (name,)).fetchone()
+    except sqlite3.Error as exc:
+        raise KeyError(f"Could not read {name} from {path}.") from exc
+    finally:
+        db.close()
+    if row is None:
+        raise KeyError(f"No saved portfolio named {name}.")
+    return _row_to_record(row)
 
 
 def load_portfolio_record(path: str | Path, name: str) -> dict:
