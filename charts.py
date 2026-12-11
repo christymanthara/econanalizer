@@ -12,6 +12,7 @@ import matplotlib
 
 matplotlib.use("Agg", force=True)
 import matplotlib.dates as mdates
+import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -167,19 +168,33 @@ def _weight_lookup(book, ticker: str):
     return float(book.weights[ticker])
 
 
+def _has_legend_entries(fig: go.Figure) -> bool:
+    """True when the figure would render legend entries (named traces or pie slices)."""
+    for trace in fig.data:
+        if getattr(trace, "showlegend", None) is False:
+            continue
+        if trace.type == "pie":
+            return True
+        if getattr(trace, "name", None):
+            return True
+    return False
+
+
 def _apply_plotly(fig: go.Figure, title: str, subtitle: str, legend: str = "h") -> go.Figure:
-    legend_style = (
-        dict(orientation="v", y=0.5, yanchor="middle", x=1.02, font=dict(size=11, color=MUTED))
-        if legend == "v"
-        else dict(orientation="h", yanchor="bottom", y=1.02, x=0.0, font=dict(size=11, color=MUTED))
-    )
+    if legend == "v":
+        legend_style = dict(orientation="v", y=0.5, yanchor="middle", x=1.02, font=dict(size=11, color=MUTED))
+        bottom_margin = 48
+    else:
+        # Below the axes: a legend at the top lands on the two-line title and subtitle.
+        legend_style = dict(orientation="h", yanchor="top", y=-0.22, x=0, font=dict(size=11, color=MUTED))
+        bottom_margin = 120 if _has_legend_entries(fig) else 48
     fig.update_layout(
         title=dict(text=f"{title}<br><sup>{subtitle}</sup>", x=0.0, xanchor="left", font=dict(size=18, color=INK)),
         template="plotly_white",
         paper_bgcolor=WHITE,
         plot_bgcolor=WHITE,
         font=dict(family="Arial, Helvetica, sans-serif", color=INK, size=13),
-        margin=dict(l=64, r=36, t=88, b=48),
+        margin=dict(l=64, r=36, t=88, b=bottom_margin),
         legend=legend_style,
     )
     fig.update_xaxes(showgrid=True, gridcolor=GRID, zeroline=False, linecolor=GRID)
@@ -238,6 +253,7 @@ def plotly_drawdown(report, book) -> go.Figure:
             x=drawdown.index,
             y=drawdown.values,
             name="Weekly drawdown",
+            showlegend=True,
             line=dict(color=CRIMSON, width=2.2),
             fill="tozeroy",
             fillcolor="rgba(142,47,58,0.18)",
@@ -340,7 +356,7 @@ def plotly_frontier(report) -> go.Figure:
         go.Scatter(
             x=assets["volatility"],
             y=assets["annualized_mean"],
-            name="Titoli",
+            name="Holdings",
             mode="markers+text",
             text=assets["ticker"],
             textposition="top center",
@@ -362,17 +378,12 @@ def plotly_frontier(report) -> go.Figure:
             )
         )
     fig.update_xaxes(title="Annualized volatility σ", tickformat=".0%")
-    fig.update_yaxes(title="Rendimento atteso", tickformat=".0%")
-    fig = _apply_plotly(
+    fig.update_yaxes(title="Expected return", tickformat=".0%")
+    return _apply_plotly(
         fig,
         "Efficient frontier",
         _subtitle(report, "Long-only, asset bounds and asset-class caps"),
     )
-    fig.update_layout(
-        legend=dict(orientation="h", yanchor="top", y=-0.22, x=0, font=dict(size=11, color=MUTED)),
-        margin=dict(l=64, r=36, t=88, b=120),
-    )
-    return fig
 
 
 def _positive_rows(rows: list[dict]) -> list[dict]:
@@ -445,9 +456,21 @@ def plotly_relative(report) -> go.Figure:
             y=table["ticker"] + " · " + table["name"],
             orientation="h",
             marker_color=colors,
+            showlegend=False,
             hovertemplate="%{y}<br>CAGR %{x:.1%}<extra></extra>",
         )
     )
+    for label, color in (("CAGR above 0%", TEAL), ("CAGR below 0%", CRIMSON)):
+        fig.add_trace(
+            go.Scatter(
+                x=[None],
+                y=[None],
+                mode="markers",
+                marker=dict(color=color, symbol="square", size=10),
+                name=label,
+                hoverinfo="skip",
+            )
+        )
     fig.update_xaxes(title="Average annual return (CAGR)", tickformat=".0%")
     return _apply_plotly(fig, "Relative performance", _subtitle(report, "Compound annual return of each holding"))
 
@@ -581,7 +604,7 @@ def plotly_algorithm_bars(report) -> go.Figure:
         labels.append(book.label)
         sharpe.append(book.stats["sharpe"])
         colors.append(style["color"])
-    fig = go.Figure(go.Bar(x=sharpe, y=labels, orientation="h", marker_color=colors, name="Sharpe"))
+    fig = go.Figure(go.Bar(x=sharpe, y=labels, orientation="h", marker_color=colors, name="Sharpe", showlegend=False))
     fig.update_xaxes(title="Sharpe ratio")
     return _apply_plotly(fig, "Algorithm comparison", _subtitle(report, "In-sample Sharpe of every constructed book"))
 
@@ -689,7 +712,7 @@ def _mpl_frontier(report, path: Path) -> None:
     if frontier is not None and not frontier.empty:
         ax.plot(frontier["volatility"], frontier["expected_return"], color=NAVY, linewidth=2.0, label="Frontier")
     assets = report.asset_table
-    ax.scatter(assets["volatility"], assets["annualized_mean"], s=22, color=SLATE, label="Titoli", zorder=3)
+    ax.scatter(assets["volatility"], assets["annualized_mean"], s=22, color=SLATE, label="Holdings", zorder=3)
     for _, row in assets.iterrows():
         ax.annotate(row["ticker"], (row["volatility"], row["annualized_mean"]), textcoords="offset points", xytext=(4, 4), fontsize=7, color=SLATE)
     for key, style in MARKERS.items():
@@ -710,7 +733,7 @@ def _mpl_frontier(report, path: Path) -> None:
     ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
     ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
     ax.set_xlabel("Annualized volatility σ")
-    ax.set_ylabel("Rendimento atteso")
+    ax.set_ylabel("Expected return")
     ax.legend(frameon=False, loc="best")
     _title(ax, "Efficient frontier", _subtitle(report, "Long-only, asset bounds and asset-class caps"))
     _save(fig, path)
@@ -747,6 +770,11 @@ def _mpl_relative(report, path: Path) -> None:
     ax.barh(labels, table["cagr"], color=colors)
     ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
     ax.axvline(0, color=SLATE, linewidth=0.8)
+    handles = [
+        mpatches.Patch(color=TEAL, label="CAGR above 0%"),
+        mpatches.Patch(color=CRIMSON, label="CAGR below 0%"),
+    ]
+    ax.legend(handles=handles, frameon=False, loc="lower right", fontsize=9, labelcolor=MUTED)
     _title(ax, "Relative performance", _subtitle(report, "Average annual return is the holding CAGR"))
     ax.set_xlabel("CAGR")
     _save(fig, path)
