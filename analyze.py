@@ -1,7 +1,9 @@
 """Build the mandate report and run it from the command line.
 
     python analyze.py
-    python analyze.py --portfolio my_book.json --as-of 2026-12-04
+    python analyze.py --preset christy
+    python analyze.py --preset finale
+    python analyze.py --portfolio presets/finale.json --as-of 2026-12-04
     python analyze.py --offline
 """
 
@@ -28,8 +30,8 @@ from optimizer import (
     optimize_risk_parity,
 )
 from portfolio_engine import (
+    BUILTIN_PRESETS,
     CONVENTIONS,
-    STARTER_PATH,
     TRADING_DAYS,
     BookResult,
     MarketData,
@@ -41,6 +43,7 @@ from portfolio_engine import (
     load_portfolio,
     monte_carlo_paths,
     performance_stats,
+    resolve_portfolio_path,
     returns_from_market,
     rolling_historical_var,
     synthetic_market,
@@ -583,8 +586,18 @@ def _apply_overrides(spec: PortfolioSpec, args) -> PortfolioSpec:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Analyze and optimize the mandate portfolio.")
-    parser.add_argument("--portfolio", default=str(STARTER_PATH), help="JSON or CSV portfolio file.")
+    parser = argparse.ArgumentParser(description="Analyze and optimize a mandate portfolio.")
+    parser.add_argument(
+        "--preset",
+        default=None,
+        choices=list(BUILTIN_PRESETS),
+        help="Built-in book. christy is the €10M mandate. finale is the team book. Default: christy.",
+    )
+    parser.add_argument(
+        "--portfolio",
+        default=None,
+        help="JSON or CSV portfolio file, for example presets/finale.json. Do not combine with --preset.",
+    )
     parser.add_argument("--output", default="output", help="Directory for PNG, JSON, and CSV export.")
     parser.add_argument("--as-of", default=None, help="Last price date, YYYY-MM-DD. Defaults to the file.")
     parser.add_argument("--latest", action="store_true", help="Use the newest available bar instead of the file as-of date.")
@@ -602,8 +615,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--bl-prior", default="thesis", choices=["thesis", "equal"])
     args = parser.parse_args(argv)
     try:
-        spec = _apply_overrides(load_portfolio(args.portfolio), args)
-        views = _load_views(args.portfolio, args.views)
+        portfolio_path = resolve_portfolio_path(args.preset, args.portfolio)
+    except ValueError as exc:
+        parser.error(str(exc))
+    try:
+        spec = _apply_overrides(load_portfolio(portfolio_path), args)
+        views = _load_views(str(portfolio_path), args.views)
         if args.offline:
             market = synthetic_market(spec)
         else:

@@ -1,8 +1,10 @@
 """Local SQLite store for saved portfolios and analysis snapshots.
 
 The database file is `portfolio_store.db` next to the app. Python's built-in
-sqlite3 is the only dependency. An empty database is seeded with the starter
-mandate, and that row cannot be deleted.
+sqlite3 is the only dependency. A new database is seeded with the built-in
+presets `christy` and `finale`. Those rows can be reset from their JSON files
+and cannot be deleted. An older `Starter €10M Mandate` row is renamed to
+`christy` on the next writable open.
 """
 
 from __future__ import annotations
@@ -12,9 +14,18 @@ import json
 import sqlite3
 from pathlib import Path
 
-from portfolio_engine import STARTER_PATH, load_portfolio
+from portfolio_engine import BUILTIN_PRESETS, PRESET_FILES, STARTER_PATH, load_portfolio
 
-STARTER_NAME = "Starter €10M Mandate"
+CHRISTY_NAME = "christy"
+FINALE_NAME = "finale"
+LEGACY_STARTER_NAME = "Starter €10M Mandate"
+# The renamed mandate. Older call sites that say "starter" mean christy.
+STARTER_NAME = CHRISTY_NAME
+
+BUILTIN_DESCRIPTIONS = {
+    CHRISTY_NAME: "€10M mandate. This built-in preset can be reset but not deleted.",
+    FINALE_NAME: "Team final €10M book. This built-in preset can be reset but not deleted.",
+}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS portfolios (
@@ -48,7 +59,7 @@ CREATE TABLE IF NOT EXISTS analysis_runs (
 
 
 class ProtectedPortfolio(RuntimeError):
-    """Raised when a caller tries to delete the seeded starter book."""
+    """Raised when a caller tries to delete a built-in preset."""
 
 
 def _now() -> str:
@@ -219,7 +230,12 @@ def save_portfolio(path: str | Path, record: dict) -> dict:
         raise ValueError("A portfolio needs at least one holding.")
     with connect(path) as db:
         existing = db.execute("SELECT is_starter FROM portfolios WHERE name = ?", (name,)).fetchone()
-        is_starter = int(existing["is_starter"]) if existing is not None else int(record.get("is_starter") or 0)
+        if name in BUILTIN_PRESETS:
+            is_starter = 1
+        elif existing is not None:
+            is_starter = int(existing["is_starter"])
+        else:
+            is_starter = int(record.get("is_starter") or 0)
         payload = (
             record.get("description") or "",
             _now(),
@@ -271,8 +287,10 @@ def delete_portfolio(path: str | Path, name: str) -> None:
         row = db.execute("SELECT id, is_starter FROM portfolios WHERE name = ?", (name,)).fetchone()
         if row is None:
             raise KeyError(f"No saved portfolio named {name}.")
-        if row["is_starter"]:
-            raise ProtectedPortfolio("The starter template can't be deleted. Reset it to the original mandate instead.")
+        if row["is_starter"] or name in BUILTIN_PRESETS:
+            raise ProtectedPortfolio(
+                "Built-in presets can't be deleted. Reset the preset to its original book instead."
+            )
         db.execute("DELETE FROM analysis_runs WHERE portfolio_id = ?", (row["id"],))
         db.execute("DELETE FROM portfolios WHERE id = ?", (row["id"],))
 
@@ -306,37 +324,111 @@ def list_runs(path: str | Path, portfolio_name: str) -> list[dict]:
     return [dict(row) for row in rows]
 
 
-def starter_record(starter_path: str | Path = STARTER_PATH) -> dict:
-    spec = load_portfolio(starter_path)
-    spec.name = STARTER_NAME
+def _preset_key(name: str) -> str:
+    key = str(name).strip().lower()
+    if key not in PRESET_FILES:
+        choices = ", ".join(BUILTIN_PRESETS)
+        raise KeyError(f"Unknown built-in preset {name!r}. Choose from {choices}.")
+    return key
+
+
+def builtin_record(name: str, source: str | Path | None = None) -> dict:
+    """In-memory record for a built-in preset. Does not touch the database."""
+    key = _preset_key(name)
+    spec = load_portfolio(source or PRESET_FILES[key])
+    spec.name = key
     record = _record_from_spec(
         spec,
         algorithm="Thesis / custom",
         views=[],
-        description="Seeded €10M mandate. This template can be reset but not deleted.",
+        description=BUILTIN_DESCRIPTIONS[key],
     )
+    record["name"] = key
     record["is_starter"] = 1
     return record
 
 
+def starter_record(starter_path: str | Path = STARTER_PATH) -> dict:
+    """Christy, the renamed mandate. `starter_path` overrides the JSON source."""
+    return builtin_record(CHRISTY_NAME, starter_path)
+
+
+def _migrate_legacy(db: sqlite3.Connection) -> None:
+    """Rename the old mandate row to christy, or drop it when christy is already stored."""
+    legacy = db.execute("SELECT id FROM portfolios WHERE name = ?", (LEGACY_STARTER_NAME,)).fetchone()
+    if legacy is None:
+        return
+    christy = db.execute("SELECT id FROM portfolios WHERE name = ?", (CHRISTY_NAME,)).fetchone()
+    if christy is None:
+        db.execute(
+            "UPDATE portfolios SET name = ?, is_starter = 1 WHERE id = ?",
+            (CHRISTY_NAME, legacy["id"]),
+        )
+        return
+    db.execute(
+        "UPDATE analysis_runs SET portfolio_id = ? WHERE portfolio_id = ?",
+        (christy["id"], legacy["id"]),
+    )
+    db.execute("DELETE FROM portfolios WHERE id = ?", (legacy["id"],))
+
+
+def _insert_missing_preset(path: str | Path, name: str, source: str | Path | None = None) -> None:
+    with connect(path) as db:
+        existing = db.execute("SELECT 1 FROM portfolios WHERE name = ?", (name,)).fetchone()
+    if existing is None:
+        save_portfolio(path, builtin_record(name, source))
+
+
 def ensure_seeded(path: str | Path, starter_path: str | Path = STARTER_PATH) -> dict:
-    """Create the database and insert the starter book when it has no rows."""
+    """Create the database and make sure both built-in presets are present.
+
+    An existing `Starter €10M Mandate` row is renamed to christy. Its holdings
+    are left as saved. Finale is inserted from its JSON file when missing.
+    Returns the christy record.
+    """
     init_db(path)
     with connect(path) as db:
-        count = db.execute("SELECT COUNT(*) AS n FROM portfolios").fetchone()["n"]
-    if count == 0:
-        return save_portfolio(path, starter_record(starter_path))
+        _migrate_legacy(db)
+    _insert_missing_preset(path, CHRISTY_NAME, starter_path)
+    _insert_missing_preset(path, FINALE_NAME)
     with connect(path) as db:
-        existing = db.execute("SELECT name FROM portfolios WHERE is_starter = 1").fetchone()
-    if existing is not None:
-        return load_portfolio_record(path, existing["name"])
-    return save_portfolio(path, starter_record(starter_path))
+        db.execute(
+            "UPDATE portfolios SET is_starter = 1 WHERE name IN (?, ?)",
+            BUILTIN_PRESETS,
+        )
+    return load_portfolio_record(path, CHRISTY_NAME)
+
+
+def reset_preset(path: str | Path, name: str, source: str | Path | None = None) -> dict:
+    """Overwrite one built-in preset from its JSON file. Other books stay."""
+    key = _preset_key(name)
+    file = source if source is not None and key == CHRISTY_NAME else None
+    init_db(path)
+    return save_portfolio(path, builtin_record(key, file))
 
 
 def reset_starter(path: str | Path, starter_path: str | Path = STARTER_PATH) -> dict:
-    """Overwrite the protected starter row with starter_portfolio.json."""
-    init_db(path)
-    record = starter_record(starter_path)
-    with connect(path) as db:
-        db.execute("DELETE FROM portfolios WHERE is_starter = 1")
-    return save_portfolio(path, record)
+    """Overwrite christy from the mandate file. Finale is left in place."""
+    return reset_preset(path, CHRISTY_NAME, starter_path)
+
+
+def readonly_catalog(path: str | Path) -> list[dict]:
+    """Christy and finale from JSON, then any other readable books. No writes."""
+    rows = []
+    for name in BUILTIN_PRESETS:
+        record = builtin_record(name)
+        rows.append(
+            {
+                "id": None,
+                "name": record["name"],
+                "description": record["description"],
+                "updated_at": None,
+                "active_algorithm": record["active_algorithm"],
+                "is_starter": 1,
+            }
+        )
+    for row in list_portfolios_readonly(path):
+        if row["name"] in BUILTIN_PRESETS or row["name"] == LEGACY_STARTER_NAME:
+            continue
+        rows.append(row)
+    return rows

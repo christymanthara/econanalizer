@@ -2,7 +2,12 @@
 
 Long-only multi-asset portfolio analyzer and optimizer. Prices come from Yahoo Finance (`yfinance`) and are converted into the base currency (EUR by default) before any return or risk number is computed.
 
-The starter book is a €10,000,000 mandate in `starter_portfolio.json`, with a data cutoff of `2026-12-04` (or the latest bar, if you ask for it). The benchmark is `SWDA.MI` (iShares Core MSCI World UCITS ETF Acc), with automatic fallback to `IWDA.AS` and then `URTH`. European listings that fail on Yahoo fall through their own ticker chain (for example gold `SGLD.MI` → `IGLN.L` → `GLD`).
+Two built-in books ship with the app. Both are €10,000,000 mandates in EUR, with a data cutoff of `2026-12-04` (or the latest bar, if you ask for it). The benchmark is `SWDA.MI` (iShares Core MSCI World UCITS ETF Acc), with automatic fallback to `IWDA.AS` and then `URTH`. European listings that fail on Yahoo fall through their own ticker chain (for example gold `SGLD.MI` → `IGLN.L` → `GLD`).
+
+| Preset | File | What it is |
+| --- | --- | --- |
+| `christy` | `presets/christy.json` | The original mandate. `starter_portfolio.json` is the same book, so older paths keep working. |
+| `finale` | `presets/finale.json` | The team book: 39 holdings, 62% equity, 13% fixed income, 16% commodities, 9% crypto. |
 
 Requires Python 3.10+.
 
@@ -25,10 +30,12 @@ streamlit run app.py
 python analyze.py
 ```
 
-`streamlit run app.py` opens the local dashboard. `python analyze.py` reads `starter_portfolio.json`, prints every book, and writes high-resolution PNGs plus `summary.json`, `metrics.csv`, `weights.csv`, and `holdings.csv` to `output/`.
+`streamlit run app.py` opens the local dashboard. `python analyze.py` reads the `christy` preset, prints every book, and writes high-resolution PNGs plus `summary.json`, `metrics.csv`, `weights.csv`, and `holdings.csv` to `output/`.
 
 ```bash
-python analyze.py --portfolio book.csv --as-of 2026-12-04
+python analyze.py --preset christy
+python analyze.py --preset finale
+python analyze.py --portfolio presets/finale.json --as-of 2026-12-04
 python analyze.py --views views.json --book black_litterman
 python analyze.py --offline
 ```
@@ -40,7 +47,7 @@ The sidebar loads a saved book, picks the active algorithm, and runs the analysi
 - **Add and remove holdings.** The Portfolio tab has an Add form (ticker, optional name, asset class, country, target weight). Blank name, country, or currency is filled from Yahoo Finance `.info` when you are online. The holdings grid is editable, including per-asset min and max weights. Remove holdings from the multiselect, or delete rows in the grid. **Normalize weights to 100%** rescales the column before a run.
 - **Weight caps.** Each holding has a minimum and maximum weight. Asset-class caps (Equity, Fixed Income, Commodity, Crypto, and any class you add) constrain the optimized books. Thesis and equal-weight books are reported as entered and are not forced inside those caps.
 - **Black-Litterman views.** The Views tab is an editable table: ticker, absolute or relative view, optional second ticker, expected annual return (or spread) in percent, and confidence from 0 to 100. After the first download, editing a view refreshes the posterior weights on the prices already in memory.
-- **SQLite.** Books are stored in `portfolio_store.db` next to the app (gitignored) through Python's `sqlite3`. The sidebar can load any saved portfolio, save or save-as under a name, delete a book, or reset the starter. The first launch seeds **Starter €10M Mandate**. That row can be reset from `starter_portfolio.json` and cannot be deleted.
+- **SQLite.** Books are stored in `portfolio_store.db` next to the app (gitignored) through Python's `sqlite3`. The sidebar **Book** selector loads any saved portfolio. The first launch seeds **christy** and **finale**. An existing database that still has **Starter €10M Mandate** is migrated: that row is renamed to `christy` (edits kept) and `finale` is added. Neither built-in preset can be deleted. **Reset preset** restores the selected built-in from its JSON file.
 - **Export.** **Export PNG, JSON, and CSV** writes the chart pack and summary tables to `output/` and offers a zip download. Matplotlib writes the PNGs at 200 dpi. Plotly PNGs are added under `output/plotly/` when Kaleido can render.
 
 ## Allocation algorithms
@@ -95,7 +102,7 @@ Interactive Plotly figures in the dashboard, and matching Matplotlib PNGs in `ou
 
 ## Deploy
 
-Deployments run with `READONLY` set, so the app does not create or write `portfolio_store.db`. It opens the starter book from `starter_portfolio.json` in memory. Adding holdings, editing weights and caps, switching algorithms, editing Black-Litterman views, and downloading the PNG/JSON/CSV zip still work for that session. Local runs leave `READONLY` unset and keep save, delete, and reset.
+Deployments run with `READONLY` set, so the app does not create or write `portfolio_store.db`. The **Book** selector lists **christy** and **finale** and loads each one from its JSON file in memory. Adding holdings, editing weights and caps, switching algorithms, editing Black-Litterman views, and downloading the PNG/JSON/CSV zip still work for that session. Local runs leave `READONLY` unset and keep save, delete, and reset.
 
 ### Streamlit Community Cloud
 
@@ -123,4 +130,4 @@ pytest
 python analyze.py --offline
 ```
 
-`--offline` (and the dashboard checkbox of the same name) builds a seeded factor model instead of calling Yahoo, then runs the same metrics, optimizers, and chart export. The unit tests use that path, plus deterministic series for Sharpe, Sortino, VaR, CVaR, the diversification ratio, beta, drawdown, and the optimizers. SQLite create, load, update, list, and delete are covered in `tests/test_storage.py`.
+`--offline` (and the dashboard checkbox of the same name) builds a seeded factor model instead of calling Yahoo, then runs the same metrics, optimizers, and chart export. The unit tests use that path, plus deterministic series for Sharpe, Sortino, VaR, CVaR, the diversification ratio, beta, drawdown, and the optimizers. SQLite create, load, update, list, delete, preset seeding, and the legacy mandate rename are covered in `tests/test_storage.py`. Read-only mode, including the christy/finale selector, is covered in `tests/test_readonly.py`.

@@ -1,0 +1,44 @@
+{
+  "name": "christy",
+  "base_currency": "EUR",
+  "capital": 10000000,
+  "as_of": "2026-12-04",
+  "lookback_years": 5,
+  "risk_free_rate": 0.025,
+  "benchmark": {
+    "ticker": "SWDA.MI",
+    "name": "iShares Core MSCI World UCITS ETF Acc",
+    "asset_class": "Equity",
+    "country": "World",
+    "region": "Global",
+    "currency": "EUR",
+    "fallbacks": ["IWDA.AS", "URTH"]
+  },
+  "asset_class_caps": {
+    "Equity": {"min": 0.0, "max": 0.70},
+    "Commodity": {"min": 0.0, "max": 0.30},
+    "Fixed Income": {"min": 0.0, "max": 0.50},
+    "Crypto": {"min": 0.0, "max": 0.15}
+  },
+  "holdings": [
+    {"ticker": "SU.PA", "name": "Schneider Electric", "weight_bps": 550, "asset_class": "Equity", "country": "France", "region": "Europe", "currency": "EUR", "min_weight": 0.0, "max_weight": 0.10, "fallbacks": []},
+    {"ticker": "ETN", "name": "Eaton", "weight_bps": 500, "asset_class": "Equity", "country": "United States", "region": "North America", "currency": "USD", "min_weight": 0.0, "max_weight": 0.10, "fallbacks": []},
+    {"ticker": "ENR.DE", "name": "Siemens Energy", "weight_bps": 450, "asset_class": "Equity", "country": "Germany", "region": "Europe", "currency": "EUR", "min_weight": 0.0, "max_weight": 0.10, "fallbacks": []},
+    {"ticker": "IBE.MC", "name": "Iberdrola", "weight_bps": 400, "asset_class": "Equity", "country": "Spain", "region": "Europe", "currency": "EUR", "min_weight": 0.0, "max_weight": 0.10, "fallbacks": []},
+    {"ticker": "RHM.DE", "name": "Rheinmetall", "weight_bps": 400, "asset_class": "Equity", "country": "Germany", "region": "Europe", "currency": "EUR", "min_weight": 0.0, "max_weight": 0.10, "fallbacks": []},
+    {"ticker": "SAF.PA", "name": "Safran", "weight_bps": 400, "asset_class": "Equity", "country": "France", "region": "Europe", "currency": "EUR", "min_weight": 0.0, "max_weight": 0.10, "fallbacks": []},
+    {"ticker": "ASML.AS", "name": "ASML", "weight_bps": 550, "asset_class": "Equity", "country": "Netherlands", "region": "Europe", "currency": "EUR", "min_weight": 0.0, "max_weight": 0.10, "fallbacks": []},
+    {"ticker": "TSM", "name": "TSMC", "weight_bps": 500, "asset_class": "Equity", "country": "Taiwan", "region": "Asia", "currency": "USD", "min_weight": 0.0, "max_weight": 0.10, "fallbacks": []},
+    {"ticker": "AVGO", "name": "Broadcom", "weight_bps": 450, "asset_class": "Equity", "country": "United States", "region": "North America", "currency": "USD", "min_weight": 0.0, "max_weight": 0.10, "fallbacks": []},
+    {"ticker": "LLY", "name": "Eli Lilly", "weight_bps": 400, "asset_class": "Equity", "country": "United States", "region": "North America", "currency": "USD", "min_weight": 0.0, "max_weight": 0.10, "fallbacks": []},
+    {"ticker": "AZN", "name": "AstraZeneca", "weight_bps": 300, "asset_class": "Equity", "country": "United Kingdom", "region": "Europe", "currency": "USD", "min_weight": 0.0, "max_weight": 0.10, "fallbacks": []},
+    {"ticker": "V", "name": "Visa", "weight_bps": 300, "asset_class": "Equity", "country": "United States", "region": "North America", "currency": "USD", "min_weight": 0.0, "max_weight": 0.10, "fallbacks": []},
+    {"ticker": "SGLD.MI", "name": "Gold", "weight_bps": 1200, "asset_class": "Commodity", "country": "Global", "region": "Global", "currency": "EUR", "min_weight": 0.0, "max_weight": 0.20, "fallbacks": ["IGLN.L", "GLD"]},
+    {"ticker": "COPA.MI", "name": "Copper", "weight_bps": 600, "asset_class": "Commodity", "country": "Global", "region": "Global", "currency": "EUR", "min_weight": 0.0, "max_weight": 0.10, "fallbacks": ["CPER"]},
+    {"ticker": "IBGS.MI", "name": "Short-Term Government Bonds", "weight_bps": 800, "asset_class": "Fixed Income", "country": "Eurozone", "region": "Europe", "currency": "EUR", "min_weight": 0.0, "max_weight": 0.20, "fallbacks": ["SHY"]},
+    {"ticker": "IEAC.MI", "name": "IG Corporate Bonds", "weight_bps": 800, "asset_class": "Fixed Income", "country": "Eurozone", "region": "Europe", "currency": "EUR", "min_weight": 0.0, "max_weight": 0.20, "fallbacks": ["LQD"]},
+    {"ticker": "IBCI.MI", "name": "Inflation-Linked Bonds", "weight_bps": 600, "asset_class": "Fixed Income", "country": "Eurozone", "region": "Europe", "currency": "EUR", "min_weight": 0.0, "max_weight": 0.20, "fallbacks": ["TIP"]},
+    {"ticker": "BTC-USD", "name": "Bitcoin", "weight_bps": 550, "asset_class": "Crypto", "country": "Global", "region": "Global", "currency": "USD", "min_weight": 0.0, "max_weight": 0.10, "fallbacks": []},
+    {"ticker": "ETH-USD", "name": "Ethereum", "weight_bps": 250, "asset_class": "Crypto", "country": "Global", "region": "Global", "currency": "USD", "min_weight": 0.0, "max_weight": 0.06, "fallbacks": []}
+  ]
+}

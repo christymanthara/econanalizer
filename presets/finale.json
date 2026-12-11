@@ -1,0 +1,540 @@
+{
+  "name": "finale",
+  "base_currency": "EUR",
+  "capital": 10000000,
+  "as_of": "2026-12-04",
+  "lookback_years": 5,
+  "risk_free_rate": 0.025,
+  "benchmark": {
+    "ticker": "SWDA.MI",
+    "name": "iShares Core MSCI World UCITS ETF Acc",
+    "asset_class": "Equity",
+    "country": "World",
+    "region": "Global",
+    "currency": "EUR",
+    "fallbacks": [
+      "IWDA.AS",
+      "URTH"
+    ]
+  },
+  "asset_class_caps": {
+    "Equity": {
+      "min": 0.0,
+      "max": 0.7
+    },
+    "Commodity": {
+      "min": 0.0,
+      "max": 0.3
+    },
+    "Fixed Income": {
+      "min": 0.0,
+      "max": 0.5
+    },
+    "Crypto": {
+      "min": 0.0,
+      "max": 0.15
+    }
+  },
+  "holdings": [
+    {
+      "ticker": "AVGO",
+      "name": "Broadcom",
+      "weight_bps": 350,
+      "asset_class": "Equity",
+      "country": "United States",
+      "region": "North America",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "ASML.AS",
+      "name": "ASML",
+      "weight_bps": 350,
+      "asset_class": "Equity",
+      "country": "Netherlands",
+      "region": "Europe",
+      "currency": "EUR",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "TSM",
+      "name": "TSMC",
+      "weight_bps": 350,
+      "asset_class": "Equity",
+      "country": "Taiwan",
+      "region": "Asia",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": [
+        "2330.TW"
+      ]
+    },
+    {
+      "ticker": "NVDA",
+      "name": "Nvidia",
+      "weight_bps": 300,
+      "asset_class": "Equity",
+      "country": "United States",
+      "region": "North America",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "QCOM",
+      "name": "Qualcomm",
+      "weight_bps": 125,
+      "asset_class": "Equity",
+      "country": "United States",
+      "region": "North America",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "000660.KS",
+      "name": "SK Hynix",
+      "weight_bps": 125,
+      "asset_class": "Equity",
+      "country": "South Korea",
+      "region": "Asia",
+      "currency": "KRW",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "SU.PA",
+      "name": "Schneider Electric",
+      "weight_bps": 350,
+      "asset_class": "Equity",
+      "country": "France",
+      "region": "Europe",
+      "currency": "EUR",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "ETN",
+      "name": "Eaton",
+      "weight_bps": 200,
+      "asset_class": "Equity",
+      "country": "United States",
+      "region": "North America",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "GEV",
+      "name": "GE Vernova",
+      "weight_bps": 200,
+      "asset_class": "Equity",
+      "country": "United States",
+      "region": "North America",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "CEG",
+      "name": "Constellation Energy",
+      "weight_bps": 175,
+      "asset_class": "Equity",
+      "country": "United States",
+      "region": "North America",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "ENR.DE",
+      "name": "Siemens Energy",
+      "weight_bps": 150,
+      "asset_class": "Equity",
+      "country": "Germany",
+      "region": "Europe",
+      "currency": "EUR",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "IBE.MC",
+      "name": "Iberdrola",
+      "weight_bps": 150,
+      "asset_class": "Equity",
+      "country": "Spain",
+      "region": "Europe",
+      "currency": "EUR",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "MSFT",
+      "name": "Microsoft",
+      "weight_bps": 300,
+      "asset_class": "Equity",
+      "country": "United States",
+      "region": "North America",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "GOOGL",
+      "name": "Alphabet",
+      "weight_bps": 200,
+      "asset_class": "Equity",
+      "country": "United States",
+      "region": "North America",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "INFY",
+      "name": "Infosys",
+      "weight_bps": 150,
+      "asset_class": "Equity",
+      "country": "India",
+      "region": "Asia",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": [
+        "INFY.NS"
+      ]
+    },
+    {
+      "ticker": "RTX",
+      "name": "RTX",
+      "weight_bps": 350,
+      "asset_class": "Equity",
+      "country": "United States",
+      "region": "North America",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "SAF.PA",
+      "name": "Safran",
+      "weight_bps": 200,
+      "asset_class": "Equity",
+      "country": "France",
+      "region": "Europe",
+      "currency": "EUR",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "RHM.DE",
+      "name": "Rheinmetall",
+      "weight_bps": 150,
+      "asset_class": "Equity",
+      "country": "Germany",
+      "region": "Europe",
+      "currency": "EUR",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "LDO.MI",
+      "name": "Leonardo",
+      "weight_bps": 125,
+      "asset_class": "Equity",
+      "country": "Italy",
+      "region": "Europe",
+      "currency": "EUR",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "XOM",
+      "name": "ExxonMobil",
+      "weight_bps": 200,
+      "asset_class": "Equity",
+      "country": "United States",
+      "region": "North America",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "TTE.PA",
+      "name": "TotalEnergies",
+      "weight_bps": 175,
+      "asset_class": "Equity",
+      "country": "France",
+      "region": "Europe",
+      "currency": "EUR",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": [
+        "TTE"
+      ]
+    },
+    {
+      "ticker": "JPM",
+      "name": "JPMorgan Chase",
+      "weight_bps": 200,
+      "asset_class": "Equity",
+      "country": "United States",
+      "region": "North America",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "V",
+      "name": "Visa",
+      "weight_bps": 175,
+      "asset_class": "Equity",
+      "country": "United States",
+      "region": "North America",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "HDB",
+      "name": "HDFC Bank",
+      "weight_bps": 150,
+      "asset_class": "Equity",
+      "country": "India",
+      "region": "Asia",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": [
+        "HDFCBANK.NS"
+      ]
+    },
+    {
+      "ticker": "ALV.DE",
+      "name": "Allianz",
+      "weight_bps": 125,
+      "asset_class": "Equity",
+      "country": "Germany",
+      "region": "Europe",
+      "currency": "EUR",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "LLY",
+      "name": "Eli Lilly",
+      "weight_bps": 225,
+      "asset_class": "Equity",
+      "country": "United States",
+      "region": "North America",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "ROP.SW",
+      "name": "Roche",
+      "weight_bps": 175,
+      "asset_class": "Equity",
+      "country": "Switzerland",
+      "region": "Europe",
+      "currency": "CHF",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": [
+        "RHHBY"
+      ]
+    },
+    {
+      "ticker": "AZN",
+      "name": "AstraZeneca",
+      "weight_bps": 150,
+      "asset_class": "Equity",
+      "country": "United Kingdom",
+      "region": "Europe",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": [
+        "AZN.L"
+      ]
+    },
+    {
+      "ticker": "MELI",
+      "name": "MercadoLibre",
+      "weight_bps": 175,
+      "asset_class": "Equity",
+      "country": "Uruguay",
+      "region": "Latin America",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "PG",
+      "name": "Procter & Gamble",
+      "weight_bps": 150,
+      "asset_class": "Equity",
+      "country": "United States",
+      "region": "North America",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "IBGS.MI",
+      "name": "Short-Term Government Bonds",
+      "weight_bps": 300,
+      "asset_class": "Fixed Income",
+      "country": "Eurozone",
+      "region": "Europe",
+      "currency": "EUR",
+      "min_weight": 0.0,
+      "max_weight": 0.2,
+      "fallbacks": [
+        "IBGS.AS",
+        "SHY"
+      ]
+    },
+    {
+      "ticker": "IBCI.MI",
+      "name": "Inflation-Linked Bonds",
+      "weight_bps": 350,
+      "asset_class": "Fixed Income",
+      "country": "Eurozone",
+      "region": "Europe",
+      "currency": "EUR",
+      "min_weight": 0.0,
+      "max_weight": 0.2,
+      "fallbacks": [
+        "IBCI.AS",
+        "TIP"
+      ]
+    },
+    {
+      "ticker": "IEAC.MI",
+      "name": "IG Corporate Bonds",
+      "weight_bps": 350,
+      "asset_class": "Fixed Income",
+      "country": "Eurozone",
+      "region": "Europe",
+      "currency": "EUR",
+      "min_weight": 0.0,
+      "max_weight": 0.2,
+      "fallbacks": [
+        "IEAC.AS",
+        "LQD"
+      ]
+    },
+    {
+      "ticker": "OVER.MI",
+      "name": "EUR Overnight Rate",
+      "weight_bps": 300,
+      "asset_class": "Fixed Income",
+      "country": "Eurozone",
+      "region": "Europe",
+      "currency": "EUR",
+      "min_weight": 0.0,
+      "max_weight": 0.2,
+      "fallbacks": [
+        "BCFQ.DE"
+      ]
+    },
+    {
+      "ticker": "SGLD.MI",
+      "name": "Gold",
+      "weight_bps": 900,
+      "asset_class": "Commodity",
+      "country": "Global",
+      "region": "Global",
+      "currency": "EUR",
+      "min_weight": 0.0,
+      "max_weight": 0.2,
+      "fallbacks": [
+        "IGLN.L",
+        "GLD"
+      ]
+    },
+    {
+      "ticker": "COPA.MI",
+      "name": "Copper",
+      "weight_bps": 400,
+      "asset_class": "Commodity",
+      "country": "Global",
+      "region": "Global",
+      "currency": "EUR",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": [
+        "COPA.L",
+        "CPER"
+      ]
+    },
+    {
+      "ticker": "8PSB.DE",
+      "name": "Silver",
+      "weight_bps": 300,
+      "asset_class": "Commodity",
+      "country": "Global",
+      "region": "Global",
+      "currency": "EUR",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": [
+        "SSLV.L",
+        "SLV"
+      ]
+    },
+    {
+      "ticker": "BTC-USD",
+      "name": "Bitcoin",
+      "weight_bps": 650,
+      "asset_class": "Crypto",
+      "country": "Global",
+      "region": "Global",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.1,
+      "fallbacks": []
+    },
+    {
+      "ticker": "ETH-USD",
+      "name": "Ethereum",
+      "weight_bps": 250,
+      "asset_class": "Crypto",
+      "country": "Global",
+      "region": "Global",
+      "currency": "USD",
+      "min_weight": 0.0,
+      "max_weight": 0.06,
+      "fallbacks": []
+    }
+  ]
+}
