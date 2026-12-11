@@ -110,22 +110,26 @@ def readonly_enabled(secrets=None) -> bool:
 
 
 def session_portfolios(db_path, readonly: bool) -> tuple[list[dict], dict]:
-    """Catalog plus the book to open. Read-only mode never creates or updates the database."""
-    if not readonly:
-        storage.ensure_seeded(db_path, STARTER_PATH)
-        catalog = storage.list_portfolios(db_path)
-        record = storage.load_portfolio_record(db_path, storage.STARTER_NAME)
-        return catalog, record
-    catalog = storage.list_portfolios_readonly(db_path)
-    if not catalog:
-        record = storage.starter_record(STARTER_PATH)
-        return [{"name": record["name"], "is_starter": 1, "description": record["description"]}], record
-    preferred = storage.STARTER_NAME if any(row["name"] == storage.STARTER_NAME for row in catalog) else catalog[0]["name"]
-    try:
-        record = storage.load_portfolio_readonly(db_path, preferred)
-    except KeyError:
-        record = storage.starter_record(STARTER_PATH)
+    """Catalog plus the book to open. Read-only mode never creates or updates the database.
+
+    Both modes open christy. Read-only mode builds christy and finale from the
+    preset files in memory. Writable mode seeds both presets into SQLite.
+    """
+    if readonly:
+        return storage.readonly_catalog(db_path), storage.builtin_record(storage.CHRISTY_NAME)
+    storage.ensure_seeded(db_path, STARTER_PATH)
+    catalog = storage.list_portfolios(db_path)
+    record = storage.load_portfolio_record(db_path, storage.CHRISTY_NAME)
     return catalog, record
+
+
+def load_choice(db_path, name: str, readonly: bool) -> dict:
+    """Load a sidebar selection. Built-in presets stay in memory when read-only."""
+    if readonly and name in storage.BUILTIN_PRESETS:
+        return storage.builtin_record(name)
+    if readonly:
+        return storage.load_portfolio_readonly(db_path, name)
+    return storage.load_portfolio_record(db_path, name)
 
 
 def _running_in_streamlit() -> bool:
@@ -360,12 +364,11 @@ def main() -> None:
         _apply_record(st.session_state.pop("pending_record"))
 
     if readonly:
-        catalog = storage.list_portfolios_readonly(DB_PATH)
-        names = [row["name"] for row in catalog] or [st.session_state.active_name]
+        names = [row["name"] for row in storage.readonly_catalog(DB_PATH)]
     else:
         names = [row["name"] for row in storage.list_portfolios(DB_PATH)]
     if st.session_state.active_name not in names and names:
-        st.session_state.active_name = names[0]
+        st.session_state.active_name = storage.CHRISTY_NAME if storage.CHRISTY_NAME in names else names[0]
     st.sidebar.header("Portfolio")
     if readonly:
         st.sidebar.markdown(
@@ -374,18 +377,16 @@ def main() -> None:
         )
         st.sidebar.caption("Edits stay in this session. Save, delete, and reset are off.")
     if len(names) > 1:
-        choice = st.sidebar.selectbox("Load", names, index=names.index(st.session_state.active_name))
+        choice = st.sidebar.selectbox("Book", names, index=names.index(st.session_state.active_name))
     else:
         choice = names[0]
         st.sidebar.caption(choice)
     if choice != st.session_state.active_name:
-        if readonly:
-            try:
-                st.session_state.pending_record = storage.load_portfolio_readonly(DB_PATH, choice)
-            except KeyError:
-                st.session_state.pending_record = storage.starter_record(STARTER_PATH)
-        else:
-            st.session_state.pending_record = storage.load_portfolio_record(DB_PATH, choice)
+        try:
+            st.session_state.pending_record = load_choice(DB_PATH, choice, readonly)
+        except KeyError:
+            st.session_state.pending_record = storage.builtin_record(storage.CHRISTY_NAME)
+            choice = storage.CHRISTY_NAME
         st.session_state.active_name = choice
         st.rerun()
     save_clicked = False
@@ -396,7 +397,7 @@ def main() -> None:
         st.sidebar.text_input("Description", key="description")
         save_clicked = st.sidebar.button("Save", type="primary")
         delete_clicked = st.sidebar.button("Delete")
-        reset_clicked = st.sidebar.button("Reset starter")
+        reset_clicked = st.sidebar.button("Reset preset")
 
     st.sidebar.header("Mandate")
     as_of = st.sidebar.date_input("As-of date", key="as_of_date")
@@ -432,7 +433,7 @@ def main() -> None:
     st.title("Mandate Portfolio Analyzer")
     st.caption("Long-only book in the base currency. Prices from Yahoo Finance. Charts use the Zerodha Console palette. Optimized results are in-sample.")
     if readonly:
-        st.caption("Read-only deployment. The starter book is loaded in memory, and nothing is written to the portfolio database.")
+        st.caption("Read-only deployment. christy and finale are loaded in memory, and nothing is written to the portfolio database.")
 
     portfolio_tab, comparison_tab, allocation_tab, performance_tab, risk_tab, views_tab, exposure_tab = st.tabs(
         ["Portfolio", "Comparison", "Allocation", "Performance", "Risk", "Views", "Exposure"]
@@ -571,14 +572,18 @@ def main() -> None:
         except storage.ProtectedPortfolio as exc:
             st.sidebar.error(str(exc))
         else:
-            st.session_state.pending_record = storage.load_portfolio_record(DB_PATH, storage.STARTER_NAME)
-            st.session_state.active_name = storage.STARTER_NAME
+            st.session_state.pending_record = storage.load_portfolio_record(DB_PATH, storage.CHRISTY_NAME)
+            st.session_state.active_name = storage.CHRISTY_NAME
             st.rerun()
     if reset_clicked:
-        storage.reset_starter(DB_PATH, STARTER_PATH)
-        st.session_state.pending_record = storage.load_portfolio_record(DB_PATH, storage.STARTER_NAME)
-        st.session_state.active_name = storage.STARTER_NAME
-        st.rerun()
+        active = st.session_state.active_name
+        if active not in storage.BUILTIN_PRESETS:
+            st.sidebar.error("Select christy or finale to reset that built-in preset.")
+        else:
+            storage.reset_preset(DB_PATH, active)
+            st.session_state.pending_record = storage.load_portfolio_record(DB_PATH, active)
+            st.session_state.active_name = active
+            st.rerun()
     if save_clicked:
         try:
             stored = storage.save_portfolio(DB_PATH, _record_from_ui(edited, controls, views))
@@ -632,7 +637,7 @@ def main() -> None:
     book_key = LABEL_TO_KEY.get(algorithm, "thesis")
     if report is None:
         with comparison_tab:
-            note = "The starter book is loaded in memory." if readonly else "The starter book is already loaded from the local database."
+            note = "christy and finale are loaded in memory." if readonly else "christy and finale are already loaded from the local database."
             st.info(f"Click Run analysis. {note}")
         return
 

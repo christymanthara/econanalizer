@@ -27,8 +27,10 @@ from optimizer import (
     risk_contributions,
 )
 from portfolio_engine import (
+    PRESET_FILES,
     STARTER_PATH,
     TRADING_DAYS,
+    resolve_portfolio_path,
     annualized_mean,
     annualized_volatility,
     calmar_ratio,
@@ -53,6 +55,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_starter_book_sums_and_sleeves():
     spec = load_portfolio(STARTER_PATH)
+    assert spec.name == "christy"
     assert spec.capital == 10_000_000
     assert spec.as_of == "2026-12-04"
     assert spec.benchmark.ticker == "SWDA.MI"
@@ -67,6 +70,71 @@ def test_starter_book_sums_and_sleeves():
     assert sleeves["Crypto"] == pytest.approx(0.08, abs=1e-8)
     gold = spec.holding_map()["SGLD.MI"]
     assert gold.fallbacks == ["IGLN.L", "GLD"]
+    christy = load_portfolio(PRESET_FILES["christy"])
+    assert christy.name == "christy"
+    assert [holding.ticker for holding in christy.holdings] == [holding.ticker for holding in spec.holdings]
+    assert [holding.weight for holding in christy.holdings] == pytest.approx(
+        [holding.weight for holding in spec.holdings]
+    )
+
+
+def test_finale_book_sums_and_sleeves():
+    spec = load_portfolio(PRESET_FILES["finale"])
+    assert spec.name == "finale"
+    assert spec.capital == 10_000_000
+    assert spec.as_of == "2026-12-04"
+    assert spec.benchmark.ticker == "SWDA.MI"
+    assert abs(sum(holding.weight for holding in spec.holdings) - 1) < 1e-8
+    sleeves = {}
+    for holding in spec.holdings:
+        sleeves[holding.asset_class] = sleeves.get(holding.asset_class, 0.0) + holding.weight
+    assert sleeves["Equity"] == pytest.approx(0.62)
+    assert sleeves["Fixed Income"] == pytest.approx(0.13)
+    assert sleeves["Commodity"] == pytest.approx(0.16)
+    assert sleeves["Crypto"] == pytest.approx(0.09)
+    mapped = spec.holding_map()
+    assert mapped["ROP.SW"].name == "Roche"
+    assert mapped["ROP.SW"].currency == "CHF"
+    assert mapped["ROP.SW"].fallbacks == ["RHHBY"]
+    assert mapped["ROP.SW"].weight == pytest.approx(0.0175)
+    assert mapped["8PSB.DE"].fallbacks == ["SSLV.L", "SLV"]
+    assert mapped["8PSB.DE"].weight == pytest.approx(0.03)
+    assert mapped["OVER.MI"].fallbacks == ["BCFQ.DE"]
+    assert mapped["OVER.MI"].weight == pytest.approx(0.03)
+    assert mapped["000660.KS"].currency == "KRW"
+    assert mapped["000660.KS"].weight == pytest.approx(0.0125)
+    assert mapped["BTC-USD"].weight == pytest.approx(0.065)
+    assert mapped["ETH-USD"].weight == pytest.approx(0.025)
+    assert mapped["SGLD.MI"].weight == pytest.approx(0.09)
+    assert mapped["TSM"].fallbacks == ["2330.TW"]
+    assert mapped["INFY"].fallbacks == ["INFY.NS"]
+    assert mapped["HDB"].fallbacks == ["HDFCBANK.NS"]
+    assert mapped["AZN"].fallbacks == ["AZN.L"]
+    assert "ROG.SW" not in mapped
+
+
+def test_preset_paths_resolve():
+    assert resolve_portfolio_path(None, None) == PRESET_FILES["christy"]
+    assert resolve_portfolio_path("christy", None) == PRESET_FILES["christy"]
+    assert resolve_portfolio_path("finale", None) == PRESET_FILES["finale"]
+    assert resolve_portfolio_path(None, "presets/finale.json") == Path("presets/finale.json")
+    with pytest.raises(ValueError):
+        resolve_portfolio_path("finale", "presets/finale.json")
+
+
+def test_sources_omit_the_retired_tool_name():
+    root = Path(__file__).resolve().parents[1]
+    skip = {".git", "__pycache__", ".pytest_cache", "output", ".venv", "venv"}
+    banned = "wit" + "zard"
+    hits = []
+    for path in root.rglob("*"):
+        if any(part in skip for part in path.parts):
+            continue
+        if not path.is_file() or path.suffix.lower() not in {".py", ".md", ".json", ".toml", ".txt"}:
+            continue
+        if banned in path.read_text(encoding="utf-8", errors="ignore").lower():
+            hits.append(path.relative_to(root).as_posix())
+    assert hits == []
 
 
 def test_annualized_moments_and_sharpe():
@@ -307,8 +375,50 @@ def test_modules_import_and_offline_cli(tmp_path):
     for key, _label in BOOK_ORDER:
         assert key in summary["portfolios"]
         assert summary["portfolios"][key]["stats"]["volatility"] is not None
+    assert summary["name"] == "christy"
     assert summary["frontier_points"] >= 3
     for name in charts.CHART_NAMES:
         blob = (output / f"{name}.png").read_bytes()
         assert blob[:8] == b"\x89PNG\r\n\x1a\n"
         assert len(blob) > 2000
+    finale_out = tmp_path / "finale"
+    finale_code = main(
+        [
+            "--preset",
+            "finale",
+            "--offline",
+            "--output",
+            str(finale_out),
+            "--paths",
+            "40",
+            "--years",
+            "3",
+            "--frontier-points",
+            "4",
+            "--book",
+            "thesis",
+        ]
+    )
+    assert finale_code == 0
+    finale = json.loads((finale_out / "summary.json").read_text(encoding="utf-8"))
+    assert finale["name"] == "finale"
+    tickers = {row["ticker"] for row in finale["holdings"]}
+    assert {"ROP.SW", "8PSB.DE", "OVER.MI", "000660.KS", "BTC-USD"} <= tickers
+    file_code = main(
+        [
+            "--portfolio",
+            str(PRESET_FILES["finale"]),
+            "--offline",
+            "--output",
+            str(tmp_path / "finale-file"),
+            "--paths",
+            "20",
+            "--years",
+            "3",
+            "--frontier-points",
+            "3",
+        ]
+    )
+    assert file_code == 0
+    with pytest.raises(SystemExit):
+        main(["--preset", "christy", "--portfolio", str(PRESET_FILES["christy"]), "--offline"])

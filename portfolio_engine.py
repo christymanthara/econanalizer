@@ -31,6 +31,14 @@ DEFAULT_RF = 0.025
 DEFAULT_AS_OF = "2026-12-04"
 VAR_ALPHA = 0.95
 PACKAGE_ROOT = Path(__file__).resolve().parent
+PRESETS_DIR = PACKAGE_ROOT / "presets"
+# christy is the renamed €10M mandate. starter_portfolio.json is the same book,
+# kept so older `--portfolio starter_portfolio.json` paths still open.
+PRESET_FILES = {
+    "christy": PRESETS_DIR / "christy.json",
+    "finale": PRESETS_DIR / "finale.json",
+}
+BUILTIN_PRESETS = ("christy", "finale")
 STARTER_PATH = PACKAGE_ROOT / "starter_portfolio.json"
 
 CONVENTIONS = {
@@ -88,6 +96,39 @@ KNOWN_LISTING_CURRENCY = {
     "SWDA.MI": "EUR",
     "IWDA.AS": "EUR",
     "URTH": "USD",
+    "NVDA": "USD",
+    "QCOM": "USD",
+    "GEV": "USD",
+    "CEG": "USD",
+    "MSFT": "USD",
+    "GOOGL": "USD",
+    "INFY": "USD",
+    "INFY.NS": "INR",
+    "RTX": "USD",
+    "XOM": "USD",
+    "JPM": "USD",
+    "HDB": "USD",
+    "HDFCBANK.NS": "INR",
+    "MELI": "USD",
+    "PG": "USD",
+    "000660.KS": "KRW",
+    "LDO.MI": "EUR",
+    "TTE.PA": "EUR",
+    "TTE": "USD",
+    "ALV.DE": "EUR",
+    "ROP.SW": "CHF",
+    "RHHBY": "USD",
+    "2330.TW": "TWD",
+    "AZN.L": "GBp",
+    "8PSB.DE": "EUR",
+    "SSLV.L": "USD",
+    "SLV": "USD",
+    "OVER.MI": "EUR",
+    "BCFQ.DE": "EUR",
+    "IBGS.AS": "EUR",
+    "IEAC.AS": "EUR",
+    "IBCI.AS": "EUR",
+    "COPA.L": "USD",
 }
 
 CLASS_PRIORS = {
@@ -350,6 +391,23 @@ def portfolio_from_frame(frame: pd.DataFrame, defaults: dict | None = None) -> P
 
 def spec_currency_default(options: dict) -> str:
     return _clean_text(options.get("base_currency"), "EUR").upper() or "EUR"
+
+
+def resolve_portfolio_path(preset: str | None = None, portfolio: str | None = None) -> Path:
+    """Pick a built-in preset file or an explicit portfolio path.
+
+    The default preset is christy. Passing both a preset and a file is an error.
+    """
+    if preset and portfolio:
+        raise ValueError("Pass either a preset or a portfolio file, not both.")
+    if portfolio:
+        return Path(portfolio)
+    key = (preset or "christy").strip().lower()
+    try:
+        return PRESET_FILES[key]
+    except KeyError as exc:
+        choices = ", ".join(BUILTIN_PRESETS)
+        raise ValueError(f"Unknown preset {preset!r}. Choose from {choices}.") from exc
 
 
 def load_portfolio(path: str | Path) -> PortfolioSpec:
