@@ -525,7 +525,7 @@ def main() -> None:
     export_clicked = st.sidebar.button("Export PNG, JSON, and CSV")
 
     st.title("Mandate Portfolio Analyzer")
-    st.caption("Long-only book in the base currency. Prices from Yahoo Finance. Charts use the Zerodha Console palette. Optimized results are in-sample.")
+    st.caption("Long-only book in the base currency. Prices from Yahoo Finance. Optimized results are in-sample.")
     if readonly:
         st.caption("Read-only deployment. christy and finale are loaded in memory, and nothing is written to the portfolio database.")
 

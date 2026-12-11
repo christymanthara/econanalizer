@@ -2,6 +2,17 @@
 
 Long-only multi-asset portfolio analyzer and optimizer. Prices come from Yahoo Finance (`yfinance`) and are converted into the base currency (EUR by default) before any return or risk number is computed.
 
+## Screenshots
+
+The Streamlit dashboard — every book is computed on each run and shown side by side with the benchmark. Captured with the offline synthetic market, so these render without any network access.
+
+| Portfolio | Comparison |
+| --- | --- |
+| ![Portfolio tab: holdings editor, type-ahead stock search, and asset-class caps](docs/screenshots/portfolio.png) | ![Comparison tab: all nine books against the benchmark plus the algorithm comparison chart](docs/screenshots/comparison.png) |
+| ![Allocation tab: thin-ring donuts by holding and sleeve, and risk contribution](docs/screenshots/allocation.png) | ![Performance tab: weekly drawdown and the backtest versus the benchmark with rolling VaR](docs/screenshots/performance.png) |
+| ![Risk tab: Monte Carlo fan of terminal wealth and the correlation matrix](docs/screenshots/risk.png) | ![Views tab: editable Black-Litterman views with the posterior weights](docs/screenshots/views.png) |
+| ![Exposure tab: asset-class breakdown and country exposure](docs/screenshots/exposure.png) | |
+
 Two built-in books ship with the app. Both are €10,000,000 mandates in EUR, with a data cutoff of `2026-12-04` (or the latest bar, if you ask for it). The benchmark is `SWDA.MI` (iShares Core MSCI World UCITS ETF Acc), with automatic fallback to `IWDA.AS` and then `URTH`. European listings that fail on Yahoo fall through their own ticker chain (for example gold `SGLD.MI` → `IGLN.L` → `GLD`).
 
 | Preset | File | What it is |

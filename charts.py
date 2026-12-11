@@ -39,7 +39,7 @@ GOLD = "#F8B400"
 CORAL = "#E25B5B"
 PALETTE = [BLUE, PERIWINKLE, ICE, TEAL_BLUE, EMERALD, MINT, ORCHID, PINK, GOLD, CORAL]
 
-# Names used by the chart functions. The canvas is white; series follow Zerodha Console.
+# Names used by the chart functions. The canvas is white; series follow the app palette.
 BG = WHITE
 PAPER = WHITE
 NAVY = BLUE
@@ -537,7 +537,7 @@ def plotly_allocation(report, book) -> go.Figure:
         row=1,
         col=2,
     )
-    return _apply_plotly(fig, f"Allocation · {book.label}", _subtitle(report, "Thin-ring weights, Zerodha Console palette"), legend="v")
+    return _apply_plotly(fig, f"Allocation · {book.label}", _subtitle(report, "Thin-ring weights by holding and sleeve"), legend="v")
 
 
 def plotly_monte_carlo(report, book) -> go.Figure:
