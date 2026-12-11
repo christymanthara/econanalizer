@@ -39,7 +39,7 @@ GOLD = "#F8B400"
 CORAL = "#E25B5B"
 PALETTE = [BLUE, PERIWINKLE, ICE, TEAL_BLUE, EMERALD, MINT, ORCHID, PINK, GOLD, CORAL]
 
-# Names used by the chart functions. The canvas is white; series follow Zerodha Console.
+# Names used by the chart functions. The canvas is white; series follow the app palette.
 BG = WHITE
 PAPER = WHITE
 NAVY = BLUE
@@ -402,7 +402,8 @@ def _group_figure(rows: list[dict], coverage: float, title: str, subtitle: str, 
         cols=3,
         specs=[[{"type": "domain"}, {"type": "xy"}, {"type": "xy"}]],
         subplot_titles=("Weight allocation", "Weight by group", value_name),
-        column_widths=[0.34, 0.33, 0.33],
+        column_widths=[0.30, 0.35, 0.35],
+        horizontal_spacing=0.08,
     )
     fig.add_trace(
         _donut_trace(names, weights, colors, "Mix", "Weight"),
@@ -422,6 +423,14 @@ def _group_figure(rows: list[dict], coverage: float, title: str, subtitle: str, 
     fig.update_yaxes(tickformat=".0%", row=1, col=2)
     fig.update_yaxes(tickformat=".1%", row=1, col=3)
     fig = _apply_plotly(fig, f"{title} · coverage {coverage:.0%}", subtitle)
+    # Fixed height plus a tall bottom band: on narrow containers Plotly rotates
+    # tick labels fully vertical and the legend wraps, so the defaults made them
+    # overlap and clip. Sized for that worst case.
+    fig.update_layout(
+        height=660,
+        margin=dict(l=64, r=36, t=88, b=200),
+        legend=dict(orientation="h", yanchor="top", y=-0.34, x=0, font=dict(size=11, color=MUTED)),
+    )
     return fig
 
 
@@ -528,7 +537,7 @@ def plotly_allocation(report, book) -> go.Figure:
         row=1,
         col=2,
     )
-    return _apply_plotly(fig, f"Allocation · {book.label}", _subtitle(report, "Thin-ring weights, Zerodha Console palette"), legend="v")
+    return _apply_plotly(fig, f"Allocation · {book.label}", _subtitle(report, "Thin-ring weights by holding and sleeve"), legend="v")
 
 
 def plotly_monte_carlo(report, book) -> go.Figure:

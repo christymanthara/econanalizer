@@ -33,8 +33,9 @@ LABEL_TO_KEY = {label: key for key, label in BOOK_ORDER}
 # Plain-language explanations shown by the "?" icons on the metric cards and Comparison columns.
 METRIC_HELP = {
     "Expected return": (
-        "The average yearly return the book produced over the lookback, before compounding. "
-        "The optimizers maximize this number — it is history, not a forecast."
+        "The average yearly return the book produced over the lookback window — the metric card "
+        "label shows how many years. Annualized from daily returns, before compounding; the "
+        "optimizers maximize this number. It is history, not a forecast."
     ),
     "Volatility": (
         "How widely daily returns swing, scaled up to a year. "
@@ -68,6 +69,41 @@ METRIC_HELP = {
     ),
     "CAGR": "Compound annual growth rate — the smooth yearly return once compounding is included.",
 }
+
+# Blank-book defaults and the empty grid shape for a brand-new portfolio.
+DEFAULT_BENCHMARK = "SWDA.MI"
+DEFAULT_BENCHMARK_FALLBACKS = ("IWDA.AS", "URTH")
+HOLDINGS_COLUMNS = ("ticker", "name", "weight_pct", "asset_class", "country", "region", "currency", "min_pct", "max_pct", "fallbacks")
+NUMERIC_HOLDINGS = ("weight_pct", "min_pct", "max_pct")
+
+
+def empty_holdings_frame() -> pd.DataFrame:
+    """An editable but empty holdings grid for a brand-new book."""
+    return pd.DataFrame(
+        {column: pd.Series(dtype=float if column in NUMERIC_HOLDINGS else str) for column in HOLDINGS_COLUMNS}
+    )
+
+
+def blank_portfolio_record() -> dict:
+    """A fresh untitled book: no holdings yet, default mandate settings."""
+    return {
+        "name": "Untitled portfolio",
+        "description": "",
+        "capital": 10_000_000.0,
+        "benchmark": DEFAULT_BENCHMARK,
+        "benchmark_name": DEFAULT_BENCHMARK,
+        "benchmark_fallbacks": list(DEFAULT_BENCHMARK_FALLBACKS),
+        "risk_free_rate": 0.025,
+        "start_date": None,
+        "end_date": None,
+        "lookback_years": 5,
+        "base_currency": "EUR",
+        "holdings": [],
+        "caps": {},
+        "active_algorithm": "Thesis / custom",
+        "views": [],
+        "draft": True,
+    }
 
 CSS = """
 <style>
@@ -392,12 +428,13 @@ def _zip_directory(directory: Path) -> bytes:
 def _apply_record(record: dict) -> None:
     import streamlit as st
 
-    st.session_state.editor_df = pd.DataFrame(record["holdings"])
+    st.session_state.editor_df = pd.DataFrame(record["holdings"]) if record["holdings"] else empty_holdings_frame()
     st.session_state.editor_nonce = st.session_state.get("editor_nonce", 0) + 1
     st.session_state.views_df = views_frame(record.get("views"))
     st.session_state.views_nonce = st.session_state.get("views_nonce", 0) + 1
     st.session_state.caps = record.get("caps") or {}
     st.session_state.active_name = record["name"]
+    st.session_state.draft = bool(record.get("draft"))
     st.session_state.save_name = record["name"]
     st.session_state.description = record.get("description") or ""
     st.session_state.capital = float(record["capital"])
@@ -469,62 +506,74 @@ def main() -> None:
             unsafe_allow_html=True,
         )
         st.sidebar.caption("Edits stay in this session. Save, delete, and reset are off.")
-    if len(names) > 1:
+    draft = bool(st.session_state.get("draft"))
+    if not draft and names and st.session_state.active_name not in names:
+        st.session_state.active_name = names[0]
+    if len(names) > 1 and not draft:
         choice = st.sidebar.selectbox("Book", names, index=names.index(st.session_state.active_name))
+        if choice != st.session_state.active_name:
+            try:
+                st.session_state.pending_record = load_choice(DB_PATH, choice, readonly)
+            except KeyError:
+                st.session_state.pending_record = storage.builtin_record(storage.CHRISTY_NAME)
+                choice = storage.CHRISTY_NAME
+            st.session_state.active_name = choice
+            st.rerun()
+    elif draft:
+        st.sidebar.caption(f"Editing **{st.session_state.active_name}** — not saved yet. Save it, or use Reset preset to go back.")
     else:
-        choice = names[0]
-        st.sidebar.caption(choice)
-    if choice != st.session_state.active_name:
-        try:
-            st.session_state.pending_record = load_choice(DB_PATH, choice, readonly)
-        except KeyError:
-            st.session_state.pending_record = storage.builtin_record(storage.CHRISTY_NAME)
-            choice = storage.CHRISTY_NAME
-        st.session_state.active_name = choice
-        st.rerun()
+        st.sidebar.caption(names[0] if names else "")
+
     save_clicked = False
     delete_clicked = False
     reset_clicked = False
     if not readonly:
-        st.sidebar.text_input("Name", key="save_name")
+        st.sidebar.text_input("Name", key="save_name", help="Saving under a new name creates a copy of the current book.")
         st.sidebar.text_input("Description", key="description")
-        save_clicked = st.sidebar.button("Save", type="primary")
-        delete_clicked = st.sidebar.button("Delete")
-        reset_clicked = st.sidebar.button("Reset preset")
+        if st.sidebar.button("New portfolio", use_container_width=True):
+            st.session_state.pending_record = blank_portfolio_record()
+            st.rerun()
+        book_cols = st.sidebar.columns(2)
+        save_clicked = book_cols[0].button("Save", type="primary", use_container_width=True)
+        delete_clicked = book_cols[1].button("Delete", use_container_width=True)
+        reset_clicked = st.sidebar.button("Reset preset", use_container_width=True)
 
     st.sidebar.header("Mandate")
+    capital = st.sidebar.number_input("Capital", min_value=1.0, step=100000.0, format="%.0f", key="capital")
+    lookback = st.sidebar.slider("Lookback (years)", 1, 10, key="lookback")
     as_of = st.sidebar.date_input("As-of date", key="as_of_date")
     latest = st.sidebar.checkbox("Use latest available bar", key="use_latest")
-    lookback = st.sidebar.slider("Lookback (years)", 1, 10, key="lookback")
-    capital = st.sidebar.number_input("Capital", min_value=1.0, step=100000.0, format="%.0f", key="capital")
     rf_pct = st.sidebar.number_input("Risk-free rate (%)", min_value=0.0, max_value=20.0, step=0.1, key="rf_pct")
     benchmark = st.sidebar.text_input("Benchmark", key="benchmark")
-    benchmark_fallbacks = st.sidebar.text_input("Benchmark fallbacks", key="benchmark_fallbacks")
     algorithm = st.sidebar.selectbox("Algorithm", ALGO_LABELS, key="algorithm_label")
-    bl_prior = st.sidebar.selectbox(
-        "Black-Litterman prior",
-        ["thesis", "equal"],
-        format_func=lambda value: "Thesis weights" if value == "thesis" else "Equal weight",
-        key="bl_prior",
-    )
-    offline_default = os.environ.get("PORTFOLIO_OFFLINE") == "1"
-    if "offline" not in st.session_state:
-        st.session_state.offline = offline_default
-    offline = st.sidebar.checkbox("Offline synthetic market", key="offline")
-    mc_default = int(os.environ.get("PORTFOLIO_MC_PATHS", "1000"))
-    year_default = float(os.environ.get("PORTFOLIO_MC_YEARS", "4"))
-    if "mc_paths" not in st.session_state:
-        st.session_state.mc_paths = max(200, mc_default)
-    if "mc_years" not in st.session_state:
-        st.session_state.mc_years = min(5.0, max(3.0, year_default))
-    paths = st.sidebar.number_input("Monte Carlo paths", min_value=200, max_value=5000, step=100, key="mc_paths")
-    years = st.sidebar.slider("Monte Carlo years", 3.0, 5.0, step=1.0, key="mc_years")
+
+    with st.sidebar.expander("Model & data settings"):
+        benchmark_fallbacks = st.text_input("Benchmark fallbacks", key="benchmark_fallbacks")
+        bl_prior = st.selectbox(
+            "Black-Litterman prior",
+            ["thesis", "equal"],
+            format_func=lambda value: "Thesis weights" if value == "thesis" else "Equal weight",
+            key="bl_prior",
+        )
+        offline_default = os.environ.get("PORTFOLIO_OFFLINE") == "1"
+        if "offline" not in st.session_state:
+            st.session_state.offline = offline_default
+        offline = st.checkbox("Offline synthetic market", key="offline")
+        mc_default = int(os.environ.get("PORTFOLIO_MC_PATHS", "1000"))
+        year_default = float(os.environ.get("PORTFOLIO_MC_YEARS", "4"))
+        if "mc_paths" not in st.session_state:
+            st.session_state.mc_paths = max(200, mc_default)
+        if "mc_years" not in st.session_state:
+            st.session_state.mc_years = min(5.0, max(3.0, year_default))
+        paths = st.number_input("Monte Carlo paths", min_value=200, max_value=5000, step=100, key="mc_paths")
+        years = st.slider("Monte Carlo years", 3.0, 5.0, step=1.0, key="mc_years")
+
     st.sidebar.caption("The mandate report uses at least 1,000 paths. View edits refresh Black-Litterman on the cached prices.")
-    run_clicked = st.sidebar.button("Run analysis", type="primary")
-    export_clicked = st.sidebar.button("Export PNG, JSON, and CSV")
+    run_clicked = st.sidebar.button("Run analysis", type="primary", use_container_width=True)
+    export_clicked = st.sidebar.button("Export PNG, JSON, and CSV", use_container_width=True)
 
     st.title("Mandate Portfolio Analyzer")
-    st.caption("Long-only book in the base currency. Prices from Yahoo Finance. Charts use the Zerodha Console palette. Optimized results are in-sample.")
+    st.caption("Long-only book in the base currency. Prices from Yahoo Finance. Optimized results are in-sample.")
     if readonly:
         st.caption("Read-only deployment. christy and finale are loaded in memory, and nothing is written to the portfolio database.")
 
@@ -713,6 +762,7 @@ def main() -> None:
         try:
             stored = storage.save_portfolio(DB_PATH, _record_from_ui(edited, controls, views))
             st.session_state.active_name = stored["name"]
+            st.session_state.draft = False
             st.sidebar.success(f"Saved {stored['name']}")
             st.rerun()
         except Exception as exc:
@@ -761,9 +811,10 @@ def main() -> None:
 
     book_key = LABEL_TO_KEY.get(algorithm, "thesis")
     if report is None:
-        with comparison_tab:
-            note = "christy and finale are loaded in memory." if readonly else "christy and finale are already loaded from the local database."
-            st.info(f"Click Run analysis. {note}")
+        note = "christy and finale are loaded in memory." if readonly else "christy and finale are already loaded from the local database."
+        for tab in (comparison_tab, allocation_tab, performance_tab, risk_tab, views_tab, exposure_tab):
+            with tab:
+                st.info(f"**Analysis has not been run yet** — click **Run analysis** in the left sidebar. {note}")
         return
 
     if report.warnings:
@@ -776,8 +827,14 @@ def main() -> None:
     figures = plotly_figures(report, book_key)
     book = report.books[book_key]
     stats = book.stats
+    lookback_years = int(report.spec.lookback_years)
     metrics = [
-        ("Expected return", _pct(stats["annualized_mean"]), METRIC_HELP["Expected return"]),
+        (
+            f"Expected return ({lookback_years}y)",
+            _pct(stats["annualized_mean"]),
+            f"The annualized mean of daily returns over the {lookback_years}-year lookback ending "
+            f"{report.market.as_of.date()}. The optimizers maximize this number — it is history, not a forecast.",
+        ),
         ("Volatility", _pct(stats["volatility"]), METRIC_HELP["Volatility"]),
         ("Sharpe", _num(stats["sharpe"]), METRIC_HELP["Sharpe"]),
         ("Sortino", _num(stats["sortino"]), METRIC_HELP["Sortino"]),

@@ -2,6 +2,17 @@
 
 Long-only multi-asset portfolio analyzer and optimizer. Prices come from Yahoo Finance (`yfinance`) and are converted into the base currency (EUR by default) before any return or risk number is computed.
 
+## Screenshots
+
+The Streamlit dashboard — every book is computed on each run and shown side by side with the benchmark. Captured with the offline synthetic market, so these render without any network access.
+
+| Portfolio | Comparison |
+| --- | --- |
+| ![Portfolio tab: holdings editor, type-ahead stock search, and asset-class caps](docs/screenshots/portfolio.png) | ![Comparison tab: all nine books against the benchmark plus the algorithm comparison chart](docs/screenshots/comparison.png) |
+| ![Allocation tab: thin-ring donuts by holding and sleeve, and risk contribution](docs/screenshots/allocation.png) | ![Performance tab: weekly drawdown and the backtest versus the benchmark with rolling VaR](docs/screenshots/performance.png) |
+| ![Risk tab: Monte Carlo fan of terminal wealth and the correlation matrix](docs/screenshots/risk.png) | ![Views tab: editable Black-Litterman views with the posterior weights](docs/screenshots/views.png) |
+| ![Exposure tab: asset-class breakdown and country exposure](docs/screenshots/exposure.png) | |
+
 Two built-in books ship with the app. Both are €10,000,000 mandates in EUR, with a data cutoff of `2026-12-04` (or the latest bar, if you ask for it). The benchmark is `SWDA.MI` (iShares Core MSCI World UCITS ETF Acc), with automatic fallback to `IWDA.AS` and then `URTH`. European listings that fail on Yahoo fall through their own ticker chain (for example gold `SGLD.MI` → `IGLN.L` → `GLD`).
 
 | Preset | File | What it is |
@@ -68,20 +79,31 @@ All nine books are computed on every run and shown side by side with the benchma
 
 ## Metrics
 
-Figures use simple returns and a 252-day year. The risk-free rate defaults to 2.5% annual. VaR and CVaR are losses: a positive number is a loss. The same block is reported for your book, every optimized book, and the benchmark.
+Figures use simple returns and a 252-day year. The risk-free rate defaults to 2.5% annual. VaR and CVaR are losses: a positive number is a loss. The same block is reported for your book, every optimized book, and the benchmark. Each metric card in the dashboard has a **?** tooltip with a plain-language explanation; this table is the precise definition.
 
-| Metric | Definition |
-| --- | --- |
-| Expected return | Annualized arithmetic mean. This is the return used by the mean-variance optimizers. |
-| CAGR | Compound annual growth of the same simple returns. |
-| Volatility | Sample standard deviation (`ddof=1`) times `sqrt(252)`. |
-| Sharpe | `(expected return − risk-free rate) / volatility`. |
-| Sortino | `(expected return − risk-free rate) / downside deviation`. Downside deviation is `sqrt(mean(min(r − r_f/252, 0)^2)) * sqrt(252)`. |
-| VaR 95% | Historical: the loss at the 5% quantile. Parametric: normal VaR on the same horizon. One-day uses daily returns. One-week historical compounds Friday-to-Friday. One-week parametric scales the daily mean by 5 and the daily volatility by `sqrt(5)`. |
-| CVaR 95% | Average loss on returns at or beyond the historical VaR quantile, for the 1-day sample and for the Friday-to-Friday sample. |
-| Diversification index | Diversification ratio `sum(w_i σ_i) / σ_p`. A single asset, including the benchmark, is 1. |
-| Beta | OLS slope of daily excess portfolio returns on daily excess benchmark returns. Alpha is the annualized intercept (`daily alpha × 252`). R² and annualized tracking error are reported with it. |
-| Max drawdown | Lowest point of `wealth / running peak − 1` on the daily wealth path. The drawdown chart uses the Friday sample of that path. Calmar is `CAGR / abs(max drawdown)`. |
+| Metric | Where it appears | Definition |
+| --- | --- | --- |
+| Expected return | Metric card, Comparison | Annualized arithmetic mean of daily returns over the lookback window (the card label shows the window in years). This is the return used by the mean-variance optimizers. |
+| CAGR | Comparison, holdings tables | Compound annual growth of the same simple returns. |
+| Volatility | Metric card, Comparison | Sample standard deviation (`ddof=1`) times `sqrt(252)`. |
+| Sharpe | Metric card, Comparison | `(expected return − risk-free rate) / volatility`. |
+| Sortino | Metric card, Comparison | `(expected return − risk-free rate) / downside deviation`, where downside deviation is `sqrt(mean(min(r − r_f/252, 0)^2)) * sqrt(252)`. |
+| VaR 95% 1-day (historical) | Metric card, Comparison | The loss at the 5% quantile of daily returns. |
+| VaR 95% 1-day (parametric) | Full metric printout | Normal VaR on the daily horizon, same mean and volatility. |
+| CVaR 95% 1-day | Metric card, Comparison | Average loss on daily returns at or beyond the historical VaR quantile. |
+| VaR 95% 1-week (historical) | Full metric printout | The 5% quantile of Friday-to-Friday compounded returns. |
+| VaR 95% 1-week (parametric) | Full metric printout | Scales the daily mean by 5 and the daily volatility by `sqrt(5)`. |
+| CVaR 95% 1-week | Full metric printout | Average loss on Friday-to-Friday returns at or beyond the weekly VaR quantile. |
+| Diversification | Metric card, Comparison | Diversification ratio `sum(w_i σ_i) / σ_p`. A single asset, including the benchmark, is 1. |
+| Beta | Comparison | OLS slope of daily excess portfolio returns on daily excess benchmark returns. |
+| Alpha | Full metric printout | Annualized intercept of the beta regression (`daily alpha × 252`). |
+| R² | Full metric printout | Goodness of fit of the beta regression. |
+| Tracking error | Full metric printout | Annualized standard deviation of daily excess returns versus the benchmark. |
+| Max drawdown | Metric card, Comparison | Lowest point of `wealth / running peak − 1` on the daily wealth path. |
+| Max drawdown (weekly) | Full metric printout | The same on the Friday sample of the wealth path — the sample the drawdown chart uses. |
+| Calmar | Full metric printout | `CAGR / abs(max drawdown)`. |
+
+"Metric card" means the eight cards under the dashboard title; "Comparison" means columns of the Comparison table; "Full metric printout" is the expander at the bottom of the dashboard, which reports every field above as JSON.
 
 ## Charts
 
@@ -131,3 +153,7 @@ python analyze.py --offline
 ```
 
 `--offline` (and the dashboard checkbox of the same name) builds a seeded factor model instead of calling Yahoo, then runs the same metrics, optimizers, and chart export. The unit tests use that path, plus deterministic series for Sharpe, Sortino, VaR, CVaR, the diversification ratio, beta, drawdown, and the optimizers. SQLite create, load, update, list, delete, preset seeding, and the legacy mandate rename are covered in `tests/test_storage.py`. Read-only mode, including the christy/finale selector, is covered in `tests/test_readonly.py`.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the branch-and-PR workflow, the test layout, and the conventions the codebase follows.
