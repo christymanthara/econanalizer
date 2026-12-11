@@ -356,7 +356,7 @@ def plotly_frontier(report) -> go.Figure:
         go.Scatter(
             x=assets["volatility"],
             y=assets["annualized_mean"],
-                name="Holdings",
+            name="Holdings",
             mode="markers+text",
             text=assets["ticker"],
             textposition="top center",
@@ -384,7 +384,6 @@ def plotly_frontier(report) -> go.Figure:
         "Efficient frontier",
         _subtitle(report, "Long-only, asset bounds and asset-class caps"),
     )
-    return fig
 
 
 def _positive_rows(rows: list[dict]) -> list[dict]:

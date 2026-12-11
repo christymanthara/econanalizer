@@ -180,6 +180,10 @@ def _running_in_streamlit() -> bool:
         return False
 
 
+# Session key for the Portfolio ticker searchbox. Cleared after a successful
+# add so the last suggestion does not refill the form.
+TICKER_SEARCH_KEY = "ticker_search"
+
 CLASS_BY_QUOTE_TYPE = {
     "EQUITY": "Equity",
     "ETF": "Equity",
@@ -540,7 +544,7 @@ def main() -> None:
                 lambda query: quote_search_options(cached_symbol_search(query)),
                 label="Search a stock",
                 placeholder="Type a company or ticker — suggestions appear as you type",
-                key="ticker_search",
+                key=TICKER_SEARCH_KEY,
                 clear_on_submit=True,
             )
             st.caption("Live suggestions from Yahoo Finance. Pick one to fill the form, or enter a ticker manually.")
@@ -555,8 +559,10 @@ def main() -> None:
                         st.session_state["new_class"] = asset_class
         with st.form("add_holding", clear_on_submit=True):
             form_cols = st.columns([1.2, 1.4, 1.2, 1.2, 0.8])
-            new_ticker = form_cols[0].text_input("Ticker", placeholder="NVDA")
-            new_name = form_cols[1].text_input("Name", placeholder="Optional")
+            # Keys match the session-state writes above. Without them, Streamlit
+            # ignores the picked symbol and name and the form stays blank.
+            new_ticker = form_cols[0].text_input("Ticker", placeholder="NVDA", key="new_ticker")
+            new_name = form_cols[1].text_input("Name", placeholder="Optional", key="new_name")
             new_class = form_cols[2].selectbox(
                 "Asset class", ["", "Equity", "Fixed Income", "Commodity", "Crypto"], key="new_class"
             )
@@ -595,6 +601,10 @@ def main() -> None:
                 row["country"] = row["country"] or "Unclassified"
                 st.session_state.editor_df = pd.concat([current, pd.DataFrame([row])], ignore_index=True)
                 st.session_state.editor_nonce += 1
+                # streamlit-searchbox keeps returning the last pick until its
+                # session entry is removed. Drop it with the form clear so the
+                # next run does not write that pick back into Ticker and Name.
+                st.session_state.pop(TICKER_SEARCH_KEY, None)
                 st.session_state.pop("applied_pick_symbol", None)
                 st.rerun()
 
