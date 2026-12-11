@@ -33,8 +33,9 @@ LABEL_TO_KEY = {label: key for key, label in BOOK_ORDER}
 # Plain-language explanations shown by the "?" icons on the metric cards and Comparison columns.
 METRIC_HELP = {
     "Expected return": (
-        "The average yearly return the book produced over the lookback, before compounding. "
-        "The optimizers maximize this number — it is history, not a forecast."
+        "The average yearly return the book produced over the lookback window — the metric card "
+        "label shows how many years. Annualized from daily returns, before compounding; the "
+        "optimizers maximize this number. It is history, not a forecast."
     ),
     "Volatility": (
         "How widely daily returns swing, scaled up to a year. "
@@ -776,8 +777,14 @@ def main() -> None:
     figures = plotly_figures(report, book_key)
     book = report.books[book_key]
     stats = book.stats
+    lookback_years = int(report.spec.lookback_years)
     metrics = [
-        ("Expected return", _pct(stats["annualized_mean"]), METRIC_HELP["Expected return"]),
+        (
+            f"Expected return ({lookback_years}y)",
+            _pct(stats["annualized_mean"]),
+            f"The annualized mean of daily returns over the {lookback_years}-year lookback ending "
+            f"{report.market.as_of.date()}. The optimizers maximize this number — it is history, not a forecast.",
+        ),
         ("Volatility", _pct(stats["volatility"]), METRIC_HELP["Volatility"]),
         ("Sharpe", _num(stats["sharpe"]), METRIC_HELP["Sharpe"]),
         ("Sortino", _num(stats["sortino"]), METRIC_HELP["Sortino"]),
