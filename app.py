@@ -762,9 +762,10 @@ def main() -> None:
 
     book_key = LABEL_TO_KEY.get(algorithm, "thesis")
     if report is None:
-        with comparison_tab:
-            note = "christy and finale are loaded in memory." if readonly else "christy and finale are already loaded from the local database."
-            st.info(f"Click Run analysis. {note}")
+        note = "christy and finale are loaded in memory." if readonly else "christy and finale are already loaded from the local database."
+        for tab in (comparison_tab, allocation_tab, performance_tab, risk_tab, views_tab, exposure_tab):
+            with tab:
+                st.info(f"**Analysis has not been run yet** — click **Run analysis** in the left sidebar. {note}")
         return
 
     if report.warnings:
