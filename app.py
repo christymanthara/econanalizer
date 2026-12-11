@@ -30,6 +30,45 @@ DB_PATH = Path(os.environ.get("PORTFOLIO_DB", ROOT / "portfolio_store.db"))
 ALGO_LABELS = [label for _key, label in BOOK_ORDER]
 LABEL_TO_KEY = {label: key for key, label in BOOK_ORDER}
 
+# Plain-language explanations shown by the "?" icons on the metric cards and Comparison columns.
+METRIC_HELP = {
+    "Expected return": (
+        "The average yearly return the book produced over the lookback, before compounding. "
+        "The optimizers maximize this number — it is history, not a forecast."
+    ),
+    "Volatility": (
+        "How widely daily returns swing, scaled up to a year. "
+        "Higher means bumpier rides; lower means steadier growth."
+    ),
+    "Sharpe": (
+        "Reward per unit of total risk: (expected return − risk-free rate) ÷ volatility. "
+        "Higher means you were paid better for the risk you took."
+    ),
+    "Sortino": (
+        "Like Sharpe, but only downward swings count as risk — upside volatility is not punished. Higher is better."
+    ),
+    "VaR 95%": (
+        "One-day historical VaR: on the worst 1 day in 20, the book lost at least this much. "
+        "Positive numbers are losses."
+    ),
+    "CVaR 95%": (
+        "The average loss across the worst 5% of days — the damage to expect once a VaR day actually happens."
+    ),
+    "Diversification": (
+        "Sum of each holding's own risk ÷ the portfolio's risk. "
+        "1 means a single asset; higher means the holdings tend not to fall together."
+    ),
+    "Beta": (
+        "How strongly the book moves with the benchmark. "
+        "1.2 means it typically moves 1.2% for every 1% the benchmark moves."
+    ),
+    "Max drawdown": (
+        "The deepest peak-to-trough fall of the wealth path in the lookback. "
+        "−5% means it was at some point down 5% from a high."
+    ),
+    "CAGR": "Compound annual growth rate — the smooth yearly return once compounding is included.",
+}
+
 CSS = """
 <style>
   .stApp, [data-testid="stHeader"], [data-testid="stSidebar"] { background: #FFFFFF; color: #444444; }
@@ -139,6 +178,55 @@ def _running_in_streamlit() -> bool:
         return get_script_run_ctx() is not None
     except Exception:
         return False
+
+
+CLASS_BY_QUOTE_TYPE = {
+    "EQUITY": "Equity",
+    "ETF": "Equity",
+    "MUTUALFUND": "Equity",
+    "INDEX": "Equity",
+    "CRYPTOCURRENCY": "Crypto",
+    "COMMODITY": "Commodity",
+    "BOND": "Fixed Income",
+}
+
+
+def asset_class_for_quote_type(quote_type) -> str:
+    """Best-effort mandate asset class for a Yahoo quote type; blank when unknown."""
+    return CLASS_BY_QUOTE_TYPE.get(str(quote_type or "").strip().upper(), "")
+
+
+def quote_search_options(quotes) -> list[tuple[str, dict]]:
+    """(label, value) pairs for the ticker searchbox. The value carries prefill fields."""
+    options = []
+    for quote in quotes or []:
+        symbol = str(quote.get("symbol") or "").strip()
+        if not symbol:
+            continue
+        name = str(quote.get("shortname") or quote.get("longname") or "").strip() or symbol
+        tail = " · ".join(
+            str(part)
+            for part in (quote.get("exchDisp") or quote.get("exchange"), quote.get("currency"))
+            if part
+        )
+        label = f"{symbol} — {name}" + (f" ({tail})" if tail else "")
+        options.append((label, {"symbol": symbol, "name": name, "quote_type": quote.get("quoteType")}))
+    return options
+
+
+def yahoo_symbol_search(query: str, limit: int = 8) -> list[dict]:
+    """Yahoo Finance symbol search. Returns [] on failure so a dead network never breaks the box."""
+    text = str(query or "").strip()
+    if not text:
+        return []
+    try:
+        import yfinance as yf
+
+        if not hasattr(yf, "Search"):
+            return []
+        return list(yf.Search(text, max_results=limit, news_count=0).quotes or [])
+    except Exception:
+        return []
 
 
 def holdings_frame(spec: PortfolioSpec) -> pd.DataFrame:
@@ -352,6 +440,7 @@ def _record_from_ui(frame, controls, views) -> dict:
 
 def main() -> None:
     import streamlit as st
+    from streamlit_searchbox import st_searchbox
 
     st.set_page_config(page_title="Mandate Portfolio Analyzer", layout="wide")
     st.markdown(CSS, unsafe_allow_html=True)
@@ -441,11 +530,36 @@ def main() -> None:
 
     with portfolio_tab:
         st.subheader("Add a holding")
+        pick = None
+        if not offline:
+            @st.cache_data(ttl=3600, show_spinner=False)
+            def cached_symbol_search(query: str) -> list[dict]:
+                return yahoo_symbol_search(query)
+
+            pick = st_searchbox(
+                lambda query: quote_search_options(cached_symbol_search(query)),
+                label="Search a stock",
+                placeholder="Type a company or ticker — suggestions appear as you type",
+                key="ticker_search",
+                clear_on_submit=True,
+            )
+            st.caption("Live suggestions from Yahoo Finance. Pick one to fill the form, or enter a ticker manually.")
+            if isinstance(pick, dict) and str(pick.get("symbol") or "").strip():
+                symbol = str(pick["symbol"]).strip()
+                if symbol != st.session_state.get("applied_pick_symbol"):
+                    st.session_state.applied_pick_symbol = symbol
+                    st.session_state["new_ticker"] = symbol
+                    st.session_state["new_name"] = str(pick.get("name") or "")
+                    asset_class = asset_class_for_quote_type(pick.get("quote_type"))
+                    if asset_class:
+                        st.session_state["new_class"] = asset_class
         with st.form("add_holding", clear_on_submit=True):
             form_cols = st.columns([1.2, 1.4, 1.2, 1.2, 0.8])
             new_ticker = form_cols[0].text_input("Ticker", placeholder="NVDA")
             new_name = form_cols[1].text_input("Name", placeholder="Optional")
-            new_class = form_cols[2].selectbox("Asset class", ["", "Equity", "Fixed Income", "Commodity", "Crypto"])
+            new_class = form_cols[2].selectbox(
+                "Asset class", ["", "Equity", "Fixed Income", "Commodity", "Crypto"], key="new_class"
+            )
             new_country = form_cols[3].text_input("Country", placeholder="Optional")
             new_weight = form_cols[4].number_input("Weight %", min_value=0.0, max_value=100.0, value=0.0, step=0.5)
             add_clicked = st.form_submit_button("Add")
@@ -481,6 +595,7 @@ def main() -> None:
                 row["country"] = row["country"] or "Unclassified"
                 st.session_state.editor_df = pd.concat([current, pd.DataFrame([row])], ignore_index=True)
                 st.session_state.editor_nonce += 1
+                st.session_state.pop("applied_pick_symbol", None)
                 st.rerun()
 
         edited = st.data_editor(
@@ -652,22 +767,29 @@ def main() -> None:
     book = report.books[book_key]
     stats = book.stats
     metrics = [
-        ("Expected return", _pct(stats["annualized_mean"])),
-        ("Volatility", _pct(stats["volatility"])),
-        ("Sharpe", _num(stats["sharpe"])),
-        ("Sortino", _num(stats["sortino"])),
-        ("VaR 95% 1-day", _pct(stats["var_95_1d_historical"])),
-        ("CVaR 95% 1-day", _pct(stats["cvar_95_1d"])),
-        ("Diversification", _num(stats["diversification_ratio"])),
-        ("Max drawdown", _pct(stats["max_drawdown"])),
+        ("Expected return", _pct(stats["annualized_mean"]), METRIC_HELP["Expected return"]),
+        ("Volatility", _pct(stats["volatility"]), METRIC_HELP["Volatility"]),
+        ("Sharpe", _num(stats["sharpe"]), METRIC_HELP["Sharpe"]),
+        ("Sortino", _num(stats["sortino"]), METRIC_HELP["Sortino"]),
+        ("VaR 95% 1-day", _pct(stats["var_95_1d_historical"]), METRIC_HELP["VaR 95%"]),
+        ("CVaR 95% 1-day", _pct(stats["cvar_95_1d"]), METRIC_HELP["CVaR 95%"]),
+        ("Diversification", _num(stats["diversification_ratio"]), METRIC_HELP["Diversification"]),
+        ("Max drawdown", _pct(stats["max_drawdown"]), METRIC_HELP["Max drawdown"]),
     ]
     for row in range(0, len(metrics), 4):
         columns = st.columns(4)
-        for column, (label, value) in zip(columns, metrics[row : row + 4]):
-            column.metric(label, value)
+        for column, (label, value, text) in zip(columns, metrics[row : row + 4]):
+            column.metric(label, value, help=text)
 
     with comparison_tab:
-        st.dataframe(comparison_frame(report), width="stretch", hide_index=True)
+        st.dataframe(
+            comparison_frame(report),
+            width="stretch",
+            hide_index=True,
+            column_config={
+                name: st.column_config.Column(name, help=text) for name, text in METRIC_HELP.items()
+            },
+        )
         st.plotly_chart(figures["algorithm_comparison"], width="stretch")
         st.plotly_chart(figures["efficient_frontier"], width="stretch")
     with allocation_tab:
